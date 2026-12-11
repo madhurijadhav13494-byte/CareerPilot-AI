@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -84,3 +84,52 @@ class JobIngestSummaryResponse(BaseModel):
     total_created: int
     total_deduplicated: int
     total_expired: int
+
+
+class CompatibilityFactorBreakdown(BaseModel):
+    factor: Literal[
+        "technical_skills",
+        "professional_experience",
+        "education_requirements",
+        "location_preferences",
+    ]
+    label: str
+    weight: float
+    score: int
+    weighted_score: float
+    status: Literal["matched", "partial", "gap", "not_provided"]
+    explanation: str
+
+
+class SkillMatchDetail(BaseModel):
+    skill: str
+    status: Literal["matched", "partial", "unmentioned"]
+    evidence: str | None = None
+
+
+class JobCompatibilityResponse(BaseModel):
+    job_id: uuid.UUID
+    job_title: str
+    company: str
+    overall_score: int
+    match_tier: Literal["strong", "good", "moderate", "low"]
+    summary: str
+    factors: list[CompatibilityFactorBreakdown]
+    matched_skills: list[str]
+    partially_matched_skills: list[str]
+    unmentioned_competencies: list[str]
+    skill_details: list[SkillMatchDetail]
+    unpopulated_profile_fields: list[str]
+    evaluated_at: datetime
+
+
+class JobMatchItem(BaseModel):
+    job: JobPostingResponse
+    compatibility: JobCompatibilityResponse
+
+
+class JobMatchListResponse(BaseModel):
+    items: list[JobMatchItem]
+    total: int
+    limit: int
+    offset: int

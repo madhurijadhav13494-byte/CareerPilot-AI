@@ -108,6 +108,54 @@ export interface JobSearchResponse {
   offset: number;
 }
 
+export interface CompatibilityFactorBreakdown {
+  factor:
+    | "technical_skills"
+    | "professional_experience"
+    | "education_requirements"
+    | "location_preferences";
+  label: string;
+  weight: number;
+  score: number;
+  weighted_score: number;
+  status: "matched" | "partial" | "gap" | "not_provided";
+  explanation: string;
+}
+
+export interface SkillMatchDetail {
+  skill: string;
+  status: "matched" | "partial" | "unmentioned";
+  evidence: string | null;
+}
+
+export interface JobCompatibility {
+  job_id: string;
+  job_title: string;
+  company: string;
+  overall_score: number;
+  match_tier: "strong" | "good" | "moderate" | "low";
+  summary: string;
+  factors: CompatibilityFactorBreakdown[];
+  matched_skills: string[];
+  partially_matched_skills: string[];
+  unmentioned_competencies: string[];
+  skill_details: SkillMatchDetail[];
+  unpopulated_profile_fields: string[];
+  evaluated_at: string;
+}
+
+export interface JobMatchItem {
+  job: JobPosting;
+  compatibility: JobCompatibility;
+}
+
+export interface JobMatchListResponse {
+  items: JobMatchItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface JobIngestionRun {
   id: string;
   provider_name: string;

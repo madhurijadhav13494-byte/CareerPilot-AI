@@ -6,6 +6,8 @@ import {
   apiFetch,
   CandidateProfile,
   getAccessToken,
+  JobCompatibility,
+  JobMatchListResponse,
   JobPosting,
   JobSearchResponse,
   UserInfo,
@@ -22,6 +24,9 @@ function formatSalary(job: JobPosting): string {
 export default function JobsPage() {
   const [user, setUser] = useState<UserInfo | null>(null);
   const [jobs, setJobs] = useState<JobPosting[]>([]);
+  const [compatibilityByJobId, setCompatibilityByJobId] = useState<
+    Record<string, JobCompatibility>
+  >({});
   const [total, setTotal] = useState(0);
   const [selectedJob, setSelectedJob] = useState<JobPosting | null>(null);
   const [loading, setLoading] = useState(true);
@@ -66,12 +71,31 @@ export default function JobsPage() {
         if (vProv) params.set("source_provider", vProv);
 
         const qs = params.toString();
-        const data = await apiFetch<JobSearchResponse>(`/api/v1/jobs${qs ? `?${qs}` : ""}`);
-        setJobs(data.items);
-        setTotal(data.total);
-        setSelectedJob((prev) =>
-          prev && data.items.some((j) => j.id === prev.id) ? prev : (data.items[0] ?? null)
-        );
+        const hasToken = Boolean(getAccessToken());
+        if (hasToken) {
+          const matchData = await apiFetch<JobMatchListResponse>(
+            `/api/v1/jobs/matches${qs ? `?${qs}` : ""}`
+          );
+          const nextJobs = matchData.items.map((item) => item.job);
+          const nextCompat: Record<string, JobCompatibility> = {};
+          for (const item of matchData.items) {
+            nextCompat[item.job.id] = item.compatibility;
+          }
+          setJobs(nextJobs);
+          setCompatibilityByJobId(nextCompat);
+          setTotal(matchData.total);
+          setSelectedJob((prev) =>
+            prev && nextJobs.some((j) => j.id === prev.id) ? prev : (nextJobs[0] ?? null)
+          );
+        } else {
+          const data = await apiFetch<JobSearchResponse>(`/api/v1/jobs${qs ? `?${qs}` : ""}`);
+          setJobs(data.items);
+          setCompatibilityByJobId({});
+          setTotal(data.total);
+          setSelectedJob((prev) =>
+            prev && data.items.some((j) => j.id === prev.id) ? prev : (data.items[0] ?? null)
+          );
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load jobs");
       } finally {
@@ -317,6 +341,7 @@ export default function JobsPage() {
             ) : (
               jobs.map((job) => {
                 const isSelected = selectedJob?.id === job.id;
+                const compat = compatibilityByJobId[job.id];
                 return (
                   <button
                     key={job.id}
@@ -330,9 +355,16 @@ export default function JobsPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <h2 className="font-semibold text-slate-900">{job.job_title}</h2>
-                      <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-700">
-                        {job.workplace_type}
-                      </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {compat && (
+                          <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-800">
+                            {compat.overall_score}% Match
+                          </span>
+                        )}
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium capitalize text-slate-700">
+                          {job.workplace_type}
+                        </span>
+                      </div>
                     </div>
                     <p className="mt-1 text-sm font-medium text-slate-700">{job.company}</p>
                     <p className="mt-0.5 text-xs text-slate-500">
@@ -387,6 +419,121 @@ export default function JobsPage() {
                     {formatSalary(selectedJob)}
                   </span>
                 </div>
+
+                {compatibilityByJobId[selectedJob.id] && (() => {
+                  const compat = compatibilityByJobId[selectedJob.id];
+                  return (
+                    <section
+                      aria-label="Explainable Compatibility Breakdown"
+                      className="mt-6 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            Compatibility Score &amp; Match Breakdown
+                          </h3>
+                          <p className="mt-0.5 text-xs text-slate-600">{compat.summary}</p>
+                        </div>
+                        <span className="rounded-full bg-indigo-600 px-3 py-1 text-sm font-bold text-white">
+                          {compat.overall_score}% ({compat.match_tier})
+                        </span>
+                      </div>
+
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        {compat.factors.map((factor) => (
+                          <div
+                            key={factor.factor}
+                            className="rounded-lg border border-slate-200 bg-white p-3"
+                          >
+                            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-800">
+                              <span>
+                                {factor.label} ({Math.round(factor.weight * 100)}%)
+                              </span>
+                              <span className="text-indigo-700">{factor.score}%</span>
+                            </div>
+                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className="h-full rounded-full bg-indigo-600"
+                                style={{ width: `${factor.score}%` }}
+                              />
+                            </div>
+                            <p className="mt-1.5 text-[11px] text-slate-600">
+                              {factor.explanation}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="mt-4 space-y-2.5 text-xs">
+                        <div>
+                          <span className="font-semibold text-emerald-800">Matched Skills: </span>
+                          {compat.matched_skills.length > 0 ? (
+                            <span className="inline-flex flex-wrap gap-1">
+                              {compat.matched_skills.map((skill) => (
+                                <span
+                                  key={skill}
+                                  className="rounded bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800"
+                                >
+                                  {skill}
+                                </span>
+                              ))}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">None directly matched yet</span>
+                          )}
+                        </div>
+
+                        <div>
+                          <span className="font-semibold text-amber-800">
+                            Partially Matched Skills:{" "}
+                          </span>
+                          {compat.partially_matched_skills.length > 0 ? (
+                            <span className="inline-flex flex-wrap gap-1">
+                              {compat.partially_matched_skills.map((skill) => (
+                                <span
+                                  key={skill}
+                                  className="rounded bg-amber-100 px-2 py-0.5 font-medium text-amber-800"
+                                >
+                                  {skill}
+                                </span>
+                              ))}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">None</span>
+                          )}
+                        </div>
+
+                        <div>
+                          <span className="font-semibold text-slate-700">
+                            Unmentioned Competencies:{" "}
+                          </span>
+                          {compat.unmentioned_competencies.length > 0 ? (
+                            <span className="inline-flex flex-wrap gap-1">
+                              {compat.unmentioned_competencies.map((skill) => (
+                                <span
+                                  key={skill}
+                                  className="rounded bg-slate-200 px-2 py-0.5 font-medium text-slate-700"
+                                >
+                                  {skill}
+                                </span>
+                              ))}
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">All identified competencies covered</span>
+                          )}
+                        </div>
+
+                        {compat.unpopulated_profile_fields.length > 0 && (
+                          <p className="rounded bg-white/80 px-2.5 py-1.5 text-[11px] text-slate-600">
+                            Note: Unpopulated profile fields (
+                            {compat.unpopulated_profile_fields.join(", ")}) are treated neutrally
+                            and not penalized as missing skills.
+                          </p>
+                        )}
+                      </div>
+                    </section>
+                  );
+                })()}
 
                 <div className="mt-6">
                   <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">

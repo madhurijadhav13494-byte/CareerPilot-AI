@@ -84,6 +84,12 @@ curl -fsS -X POST "${BACKEND_URL}/api/v1/admin/jobs/ingest" \
   -d '{}' | grep -q '"runs"'
 curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin/jobs/ingestion-runs" | grep -q "completed"
 
+echo "4c. Verifying explainable job compatibility scoring and skill gap breakdown"
+MATCHES_RESP=$(curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/jobs/matches")
+TOP_JOB_ID=$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["items"], "No matched jobs"; assert "overall_score" in d["items"][0]["compatibility"]; print(d["items"][0]["job"]["id"])' <<< "${MATCHES_RESP}")
+COMPAT_RESP=$(curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/jobs/${TOP_JOB_ID}/compatibility")
+python3 -c 'import json,sys; c=json.load(sys.stdin); assert len(c["factors"])==4; assert "matched_skills" in c and "partially_matched_skills" in c and "unmentioned_competencies" in c' <<< "${COMPAT_RESP}"
+
 echo "5. Refreshing candidate token"
 REFRESH_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/refresh" \
   -H "Content-Type: application/json" \
