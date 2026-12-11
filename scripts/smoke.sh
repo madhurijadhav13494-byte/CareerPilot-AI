@@ -90,6 +90,21 @@ TOP_JOB_ID=$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["item
 COMPAT_RESP=$(curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/jobs/${TOP_JOB_ID}/compatibility")
 python3 -c 'import json,sys; c=json.load(sys.stdin); assert len(c["factors"])==4; assert "matched_skills" in c and "partially_matched_skills" in c and "unmentioned_competencies" in c' <<< "${COMPAT_RESP}"
 
+echo "4d. Verifying tailored resume generation, factual consistency check, diff, and PDF/DOCX download"
+TAILOR_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/resumes/tailor" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"job_posting_id\":\"${TOP_JOB_ID}\",\"template_id\":\"modern_minimal\"}")
+TAILORED_ID=$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["validation_report"]["passed"] is True; assert d["diff_summary"]["section_order_changes"]["reordered"] is True; print(d["id"])' <<< "${TAILOR_RESP}")
+curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/resumes/tailored/${TAILORED_ID}/compare" | grep -q "summary_diff"
+curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/resumes/tailored/${TAILORED_ID}/download?format=pdf" | head -c 4 | grep -q "%PDF"
+DOCX_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/resumes/tailored/${TAILORED_ID}/download?format=docx")
+if [ "${DOCX_STATUS}" != "200" ]; then
+  echo "Expected 200 for DOCX download, got ${DOCX_STATUS}"
+  exit 1
+fi
+curl -fsS "${FRONTEND_URL}/resumes" | grep -q "CareerPilot AI"
+
 echo "5. Refreshing candidate token"
 REFRESH_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/refresh" \
   -H "Content-Type: application/json" \

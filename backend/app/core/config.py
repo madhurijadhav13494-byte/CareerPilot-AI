@@ -40,6 +40,13 @@ class Settings(BaseSettings):
     LEVER_COMPANIES: str = ""
     AUTHORIZED_FEED_URLS: str = ""
 
+    S3_ENDPOINT_URL: str = ""
+    S3_ACCESS_KEY: str = ""
+    S3_SECRET_KEY: str = ""
+    S3_BUCKET_NAME: str = "careerpilot-resumes"
+    S3_REGION: str = "us-east-1"
+    LOCAL_STORAGE_DIR: str = "/tmp/careerpilot-storage"
+
 
 @lru_cache
 def get_settings() -> Settings:

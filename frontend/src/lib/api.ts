@@ -156,6 +156,94 @@ export interface JobMatchListResponse {
   offset: number;
 }
 
+export interface ResumeTemplateInfo {
+  id: string;
+  name: string;
+  description: string;
+  section_order: string[];
+  accent: string;
+}
+
+export interface ValidationReport {
+  passed: boolean;
+  checked_items: number;
+  rejected_claims: Array<{ category: string; claim: string; reason: string }>;
+  warnings: string[];
+  verified_entities: Record<string, number>;
+}
+
+export interface DiffToken {
+  type: "equal" | "insert" | "delete";
+  text: string;
+}
+
+export interface SectionMovement {
+  section: string;
+  baseline_index: number;
+  tailored_index: number;
+  moved: boolean;
+}
+
+export interface ResumeDiffSummary {
+  summary_diff: {
+    baseline_summary: string;
+    tailored_summary: string;
+    changed: boolean;
+    tokens: DiffToken[];
+  };
+  section_order_changes: {
+    baseline_order: string[];
+    tailored_order: string[];
+    reordered: boolean;
+    movements: SectionMovement[];
+  };
+  emphasized_keywords: string[];
+  skills_diff: {
+    baseline_technical_skills: string[];
+    tailored_technical_skills: string[];
+    promoted_skills: string[];
+    baseline_soft_skills: string[];
+    tailored_soft_skills: string[];
+  };
+  experience_diffs: Array<{
+    company: string;
+    title: string;
+    matched_keywords: string[];
+    baseline_description: string;
+    tailored_description: string;
+    changed: boolean;
+  }>;
+}
+
+export interface TailoredResume {
+  id: string;
+  user_id: string;
+  job_posting_id: string;
+  template_id: string;
+  status: string;
+  baseline_snapshot: Record<string, unknown>;
+  tailored_content: {
+    full_name?: string;
+    summary?: string;
+    section_order?: string[];
+    emphasized_keywords?: string[];
+    technical_skills?: string[];
+    soft_skills?: string[];
+    employment_history?: EmploymentItem[];
+    projects?: ProjectItem[];
+    education?: EducationItem[];
+    certifications?: CertificationItem[];
+  };
+  validation_report: ValidationReport;
+  diff_summary: ResumeDiffSummary;
+  pdf_storage_key: string | null;
+  docx_storage_key: string | null;
+  pdf_size_bytes: number | null;
+  docx_size_bytes: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface JobIngestionRun {
   id: string;
   provider_name: string;
@@ -353,4 +441,25 @@ export async function apiFetch<T>(
     throw new ApiError(detail, res.status);
   }
   return (await res.json()) as T;
+}
+
+export async function apiDownloadBlob(path: string, filename: string): Promise<void> {
+  const token = getAccessToken();
+  const headers = new Headers();
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const res = await fetch(path, { headers });
+  if (!res.ok) {
+    throw new ApiError(`Download failed (${res.status})`, res.status);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }

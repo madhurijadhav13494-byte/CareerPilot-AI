@@ -1,6 +1,7 @@
 from app.models.admin import AIProviderConfig, AuditLog, JobProviderConfig, SystemConfig
 from app.models.job import ExperienceLevel, JobIngestionRun, JobPosting, JobSourceProvider
 from app.models.profile import CandidateProfile, WorkplacePreference
+from app.models.tailored_resume import TailoredResume
 from app.models.user import AccountStatus, ConnectedAccount, User, UserRole, UserSession
 
 __all__ = [
@@ -15,6 +16,7 @@ __all__ = [
     "JobProviderConfig",
     "JobSourceProvider",
     "SystemConfig",
+    "TailoredResume",
     "User",
     "UserRole",
     "UserSession",
