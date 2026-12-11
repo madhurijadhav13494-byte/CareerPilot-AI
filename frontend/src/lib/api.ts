@@ -224,20 +224,120 @@ export class ApiError extends Error {
   }
 }
 
+const AUTH_NO_REFRESH_PATHS = new Set([
+  "/api/v1/auth/login",
+  "/api/v1/auth/register",
+  "/api/v1/auth/refresh",
+  "/api/v1/auth/google/callback",
+  "/api/v1/auth/google/authorize",
+]);
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+function decodeBase64Url(segment: string): string {
+  const normalized = segment.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), "=");
+  if (typeof atob === "function") {
+    return atob(padded);
+  }
+  return Buffer.from(padded, "base64").toString("utf8");
+}
+
+function isTokenExpiringSoon(token: string, skewSeconds = 30): boolean {
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    return false;
+  }
+  try {
+    const payload = JSON.parse(decodeBase64Url(parts[1])) as { exp?: unknown };
+    if (typeof payload.exp !== "number") {
+      return false;
+    }
+    return payload.exp * 1000 <= Date.now() + skewSeconds * 1000;
+  } catch {
+    return false;
+  }
+}
+
+function shouldAttemptRefresh(path: string): boolean {
+  const cleanPath = path.split("?")[0];
+  return !AUTH_NO_REFRESH_PATHS.has(cleanPath);
+}
+
+export async function refreshAuthSession(): Promise<string | null> {
+  if (refreshInFlight) {
+    return refreshInFlight;
+  }
+
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    clearAuthSession();
+    return null;
+  }
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch("/api/v1/auth/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!res.ok) {
+        clearAuthSession();
+        return null;
+      }
+      const data = (await res.json()) as TokenResponse;
+      if (!data?.access_token || !data?.refresh_token) {
+        clearAuthSession();
+        return null;
+      }
+      saveAuthSession(data);
+      return data.access_token;
+    } catch {
+      return null;
+    }
+  })().finally(() => {
+    refreshInFlight = null;
+  });
+
+  return refreshInFlight;
+}
+
 export async function apiFetch<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const token = getAccessToken();
+  const canRefresh = shouldAttemptRefresh(path);
+  let token = getAccessToken();
+  if (canRefresh && token && isTokenExpiringSoon(token) && getRefreshToken()) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed) {
+      token = refreshed;
+    }
+  }
+
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && options.body) {
     headers.set("Content-Type", "application/json");
   }
-  if (token) {
+  if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
-  const res = await fetch(path, { ...options, headers });
+  let res = await fetch(path, { ...options, headers });
+
+  if (res.status === 401 && canRefresh && getRefreshToken()) {
+    const refreshed = await refreshAuthSession();
+    if (refreshed) {
+      const retryHeaders = new Headers(options.headers);
+      if (!retryHeaders.has("Content-Type") && options.body) {
+        retryHeaders.set("Content-Type", "application/json");
+      }
+      retryHeaders.set("Authorization", `Bearer ${refreshed}`);
+      res = await fetch(path, { ...options, headers: retryHeaders });
+    }
+  }
+
   if (!res.ok) {
     let detail = `Request failed (${res.status})`;
     try {

@@ -182,4 +182,134 @@ describe("apiFetch", () => {
         err.message === "Invalid credentials"
     );
   });
+
+  it("proactively refreshes an expired JWT access token before calling /api/v1/auth/me", async () => {
+    const expiredPayload = Buffer.from(
+      JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 60 })
+    ).toString("base64url");
+    const expiredJwt = `header.${expiredPayload}.sig`;
+
+    const freshPayload = Buffer.from(
+      JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 900 })
+    ).toString("base64url");
+    const freshJwt = `header.${freshPayload}.sig`;
+
+    saveAuthSession({
+      ...sampleSession,
+      access_token: expiredJwt,
+      refresh_token: "refresh-old",
+    });
+
+    const calls: Array<{ url: string; auth: string | null }> = [];
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const headers = new Headers(init?.headers);
+      calls.push({ url, auth: headers.get("Authorization") });
+
+      if (url === "/api/v1/auth/refresh") {
+        return new Response(
+          JSON.stringify({
+            ...sampleSession,
+            access_token: freshJwt,
+            refresh_token: "refresh-new",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      return new Response(JSON.stringify(sampleSession.user), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const me = await apiFetch<typeof sampleSession.user>("/api/v1/auth/me");
+    assert.equal(me.email, sampleSession.user.email);
+    assert.deepEqual(calls, [
+      { url: "/api/v1/auth/refresh", auth: null },
+      { url: "/api/v1/auth/me", auth: `Bearer ${freshJwt}` },
+    ]);
+    assert.equal(getAccessToken(), freshJwt);
+    assert.equal(getRefreshToken(), "refresh-new");
+  });
+
+  it("deduplicates concurrent refresh calls and retries 401 responses once", async () => {
+    saveAuthSession({
+      ...sampleSession,
+      access_token: "stale-opaque-token",
+      refresh_token: "refresh-1",
+    });
+
+    let refreshCount = 0;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const auth = new Headers(init?.headers).get("Authorization");
+
+      if (url === "/api/v1/auth/refresh") {
+        refreshCount += 1;
+        return new Response(
+          JSON.stringify({
+            ...sampleSession,
+            access_token: "fresh-token-2",
+            refresh_token: "refresh-2",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+
+      if (auth === "Bearer stale-opaque-token") {
+        return new Response(JSON.stringify({ detail: "Token has expired" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+
+      return new Response(JSON.stringify({ path: url }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    const [me, profile] = await Promise.all([
+      apiFetch<{ path: string }>("/api/v1/auth/me"),
+      apiFetch<{ path: string }>("/api/v1/profile"),
+    ]);
+
+    assert.equal(refreshCount, 1);
+    assert.equal(me.path, "/api/v1/auth/me");
+    assert.equal(profile.path, "/api/v1/profile");
+    assert.equal(getAccessToken(), "fresh-token-2");
+    assert.equal(getRefreshToken(), "refresh-2");
+  });
+
+  it("clears auth session and throws ApiError when refresh fails", async () => {
+    saveAuthSession({
+      ...sampleSession,
+      access_token: "stale-opaque-token",
+      refresh_token: "refresh-expired",
+    });
+
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/v1/auth/refresh") {
+        return new Response(JSON.stringify({ detail: "Session has expired" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ detail: "Token has expired" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      });
+    }) as typeof fetch;
+
+    await assert.rejects(
+      () => apiFetch("/api/v1/auth/me"),
+      (err: unknown) => err instanceof ApiError && err.status === 401
+    );
+
+    assert.equal(getAccessToken(), null);
+    assert.equal(getRefreshToken(), null);
+    assert.equal(getStoredUser(), null);
+  });
 });
