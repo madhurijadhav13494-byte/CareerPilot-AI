@@ -18,3 +18,10 @@ test-results/
 playwright-report/
 coverage/
 aida_prompt*.md
+
+.next/
+.next-build-lock/
+.angular/
+.turbo/
+.ruff_cache/
+.mypy_cache/
