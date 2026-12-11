@@ -1,4 +1,4 @@
-// File: /AIDLC/aiprojects/projects/careerpilot-ai/frontend/src/app/auth/callback/google/page.tsx
+// File: /Users/aurelia/AIDLC/aiprojects/projects/careerpilot-ai/frontend/src/app/auth/callback/google/page.tsx
 import * as entry from '../../../../../../src/app/auth/callback/google/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

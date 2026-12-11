@@ -129,7 +129,9 @@ def _extract_contact(text: str, header_lines: list[str]) -> dict[str, Any]:
         re.I,
     )
     portfolio_url = None
-    if portfolio_match and (not linkedin_match or portfolio_match.group(0) != linkedin_match.group(0)):
+    if portfolio_match and (
+        not linkedin_match or portfolio_match.group(0) != linkedin_match.group(0)
+    ):
         portfolio_url = portfolio_match.group(0)
 
     full_name = None
@@ -142,7 +144,10 @@ def _extract_contact(text: str, header_lines: list[str]) -> dict[str, Any]:
 
     location = None
     for line in header_lines[:6]:
-        loc_match = re.search(r"\b([A-Z][a-zA-Z\s]+,\s*[A-Z]{2}|[A-Z][a-zA-Z\s]+,\s*[A-Z][a-zA-Z\s]+)\b", line)
+        loc_match = re.search(
+            r"\b([A-Z][a-zA-Z\s]+,\s*[A-Z]{2}|[A-Z][a-zA-Z\s]+,\s*[A-Z][a-zA-Z\s]+)\b",
+            line,
+        )
         if loc_match and "@" not in line:
             location = loc_match.group(1).strip()
             break
@@ -171,7 +176,11 @@ def _parse_experience(lines: list[str]) -> list[dict[str, Any]]:
             if current_item:
                 items.append(current_item)
             clean_title = date_pattern.sub("", line).strip(" |-–—")
-            parts = [p.strip() for p in re.split(r"\s+at\s+|\s*\|\s*|\s*-\s*", clean_title, maxsplit=1) if p.strip()]
+            parts = [
+                p.strip()
+                for p in re.split(r"\s+at\s+|\s*\|\s*|\s*-\s*", clean_title, maxsplit=1)
+                if p.strip()
+            ]
             title = parts[0] if parts else "Software Engineer"
             company = parts[1] if len(parts) > 1 else "Company"
             start_date = date_match.group(1).strip() if date_match else "2022"
@@ -214,7 +223,11 @@ def _parse_education(lines: list[str]) -> list[dict[str, Any]]:
     for line in lines:
         years = [int(y) for y in re.findall(r"\b(19\d{2}|20\d{2})\b", line)]
         clean = re.sub(r"\b(19\d{2}|20\d{2})\b", "", line).strip(" ,|-–—")
-        parts = [p.strip() for p in re.split(r"\s*\|\s*|\s*,\s*|\s*-\s*", clean, maxsplit=1) if p.strip()]
+        parts = [
+            p.strip()
+            for p in re.split(r"\s*\|\s*|\s*,\s*|\s*-\s*", clean, maxsplit=1)
+            if p.strip()
+        ]
         degree = parts[0] if parts else line
         institution = parts[1] if len(parts) > 1 else "University"
         items.append(
@@ -259,7 +272,9 @@ def _parse_certifications(lines: list[str]) -> list[dict[str, Any]]:
     for line in lines:
         clean = line.lstrip("•-* ").strip()
         if clean:
-            items.append({"name": clean, "issuer": None, "issued_date": None, "credential_url": None})
+            items.append(
+                {"name": clean, "issuer": None, "issued_date": None, "credential_url": None}
+            )
     return items
 
 
@@ -275,7 +290,9 @@ def parse_resume_deterministic(text: str) -> dict[str, Any]:
 
     skill_text = "\n".join(sections.get("skills", [])) + "\n" + text
     technical_skills = [
-        skill for skill in KNOWN_TECH_SKILLS if re.search(rf"\b{re.escape(skill)}\b", skill_text, re.I)
+        skill
+        for skill in KNOWN_TECH_SKILLS
+        if re.search(rf"\b{re.escape(skill)}\b", skill_text, re.I)
     ]
     for raw_skill_line in sections.get("skills", []):
         for token in re.split(r"[,|•/]+", raw_skill_line):
@@ -285,7 +302,9 @@ def parse_resume_deterministic(text: str) -> dict[str, Any]:
                     technical_skills.append(cleaned)
 
     soft_skills = [
-        skill for skill in KNOWN_SOFT_SKILLS if re.search(rf"\b{re.escape(skill)}\b", skill_text, re.I)
+        skill
+        for skill in KNOWN_SOFT_SKILLS
+        if re.search(rf"\b{re.escape(skill)}\b", skill_text, re.I)
     ]
 
     return {
@@ -341,7 +360,8 @@ def parse_resume_with_llm_fallback(text: str) -> tuple[dict[str, Any], str]:
                         "role": "system",
                         "content": (
                             "Extract resume sections as JSON with keys: "
-                            "contact (full_name, email, phone, location, linkedin_url, portfolio_url), "
+                            "contact (full_name, email, phone, location, "
+                            "linkedin_url, portfolio_url), "
                             "summary, employment_history, education, projects, technical_skills, "
                             "soft_skills, certifications."
                         ),

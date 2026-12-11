@@ -53,7 +53,9 @@ def analyze_ats_quality(raw_text: str, parsed_data: dict[str, Any]) -> dict[str,
         structure_score += 5
     else:
         missing_sections.append("summary")
-        recommendations.append("Add a concise Professional Summary section targeting your desired role.")
+        recommendations.append(
+            "Add a concise Professional Summary section targeting your desired role."
+        )
 
     if employment:
         structure_score += 15
@@ -65,25 +67,35 @@ def analyze_ats_quality(raw_text: str, parsed_data: dict[str, Any]) -> dict[str,
         structure_score += 8
     else:
         missing_sections.append("education")
-        recommendations.append("Include an 'Education' section with degree, institution, and graduation year.")
+        recommendations.append(
+            "Include an 'Education' section with degree, institution, and graduation year."
+        )
 
     if skills:
         structure_score += 7
     else:
         missing_sections.append("skills")
-        recommendations.append("Add a dedicated 'Skills' section listing core technical competencies.")
+        recommendations.append(
+            "Add a dedicated 'Skills' section listing core technical competencies."
+        )
 
     # 3. Formatting consistency (25 pts)
     words = re.findall(r"\b\w+\b", raw_text)
     word_count = len(words)
-    bullet_lines = [line for line in raw_text.splitlines() if line.strip().startswith(("•", "-", "*"))]
+    bullet_lines = [
+        line for line in raw_text.splitlines() if line.strip().startswith(("•", "-", "*"))
+    ]
     pipe_heavy_lines = [line for line in raw_text.splitlines() if line.count("|") >= 3]
 
     formatting_score = 25
     if word_count < 120:
         formatting_score -= 10
-        formatting_issues.append("Resume text is very short (< 120 words); may lack sufficient detail.")
-        recommendations.append("Expand experience bullet points with concrete responsibilities and outcomes.")
+        formatting_issues.append(
+            "Resume text is very short (< 120 words); may lack sufficient detail."
+        )
+        recommendations.append(
+            "Expand experience bullet points with concrete responsibilities and outcomes."
+        )
     elif word_count > 1500:
         formatting_score -= 5
         formatting_issues.append("Resume exceeds 1,500 words; consider tightening to 1-2 pages.")
@@ -91,12 +103,19 @@ def analyze_ats_quality(raw_text: str, parsed_data: dict[str, Any]) -> dict[str,
 
     if not bullet_lines:
         formatting_score -= 8
-        formatting_issues.append("No standard bullet points detected; ATS parsers prefer clear bullet lists.")
-        recommendations.append("Use standard bullet points (• or -) for accomplishments under each role.")
+        formatting_issues.append(
+            "No standard bullet points detected; ATS parsers prefer clear bullet lists."
+        )
+        recommendations.append(
+            "Use standard bullet points (• or -) for accomplishments under each role."
+        )
 
     if pipe_heavy_lines:
         formatting_score -= 7
-        formatting_issues.append("Multi-column or table-like pipe formatting detected, which can scramble ATS reading order.")
+        formatting_issues.append(
+            "Multi-column or table-like pipe formatting detected, "
+            "which can scramble ATS reading order."
+        )
         recommendations.append("Use a single-column layout instead of multi-column tables.")
 
     formatting_score = max(0, formatting_score)
@@ -119,16 +138,23 @@ def analyze_ats_quality(raw_text: str, parsed_data: dict[str, Any]) -> dict[str,
     elif matched_verbs:
         keyword_score += 3
     else:
-        recommendations.append("Start experience bullets with strong action verbs (e.g., Built, Led, Optimized).")
+        recommendations.append(
+            "Start experience bullets with strong action verbs (e.g., Built, Led, Optimized)."
+        )
 
     if len(metrics_matches) >= 3:
         keyword_score += 6
     elif metrics_matches:
         keyword_score += 3
     else:
-        recommendations.append("Quantify impact with numbers, percentages, or scale metrics (e.g., 'Reduced latency by 35%').")
+        recommendations.append(
+            "Quantify impact with numbers, percentages, or scale metrics "
+            "(e.g., 'Reduced latency by 35%')."
+        )
 
-    total_score = max(0, min(100, contact_score + structure_score + formatting_score + keyword_score))
+    total_score = max(
+        0, min(100, contact_score + structure_score + formatting_score + keyword_score)
+    )
     if total_score >= 85:
         grade = "A"
     elif total_score >= 70:
