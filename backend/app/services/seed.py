@@ -4,9 +4,11 @@ from app.core.config import get_settings
 from app.core.security import hash_password
 from app.models.admin import AIProviderConfig, JobProviderConfig, SystemConfig
 from app.models.job import JobPosting
+from app.models.outreach import RecruiterContact
 from app.models.profile import CandidateProfile
 from app.models.user import AccountStatus, User, UserRole
 from app.services.job_ingestion import run_ingestion_pipeline
+from app.services.recruiter_discovery import RecruiterDiscoveryService
 
 
 def seed_initial_data(db: Session) -> None:
@@ -92,3 +94,9 @@ def seed_initial_data(db: Session) -> None:
 
     if db.query(JobPosting).count() == 0:
         run_ingestion_pipeline(db)
+
+    if db.query(RecruiterContact).count() == 0:
+        discovery = RecruiterDiscoveryService()
+        for company in ("NovaPay", "CloudScale", "FinEdge", "QuantumData"):
+            discovery.discover(db, company=company)
+        db.commit()

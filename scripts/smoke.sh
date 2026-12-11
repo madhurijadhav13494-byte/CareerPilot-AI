@@ -105,6 +105,39 @@ if [ "${DOCX_STATUS}" != "200" ]; then
 fi
 curl -fsS "${FRONTEND_URL}/resumes" | grep -q "CareerPilot AI"
 
+echo "4e. Verifying recruiter discovery, approval-gated Gmail outreach draft, and LinkedIn message generation"
+DISCOVER_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/outreach/recruiters/discover" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"job_posting_id\":\"${TOP_JOB_ID}\"}")
+RECRUITER_ID=$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d)>=1; assert d[0]["is_verified"] is True; print(d[0]["id"])' <<< "${DISCOVER_RESP}")
+
+curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/outreach/gmail/status" | grep -q '"connected":false'
+curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/outreach/gmail/connect-url" | grep -q "gmail.send"
+
+EMAIL_DRAFT_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/outreach/emails/draft" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"recruiter_id\":\"${RECRUITER_ID}\",\"job_posting_id\":\"${TOP_JOB_ID}\",\"tailored_resume_id\":\"${TAILORED_ID}\",\"attachment_format\":\"pdf\"}")
+EMAIL_DRAFT_ID=$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="draft"; print(d["id"])' <<< "${EMAIL_DRAFT_RESP}")
+
+APPROVE_NO_GMAIL_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${BACKEND_URL}/api/v1/outreach/emails/${EMAIL_DRAFT_ID}/approve" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"approved":true}')
+if [ "${APPROVE_NO_GMAIL_STATUS}" != "400" ]; then
+  echo "Expected 400 when approving email without Gmail OAuth connected, got ${APPROVE_NO_GMAIL_STATUS}"
+  exit 1
+fi
+
+LINKEDIN_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/outreach/linkedin/generate" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"recruiter_id\":\"${RECRUITER_ID}\",\"job_posting_id\":\"${TOP_JOB_ID}\"}")
+python3 -c 'import json,sys; d=json.load(sys.stdin); assert 0 < len(d["connection_note"]) <= 300; assert 0 < len(d["follow_up_message"]) <= 1500' <<< "${LINKEDIN_RESP}"
+
+curl -fsS "${FRONTEND_URL}/outreach" | grep -q "CareerPilot AI"
+
 echo "5. Refreshing candidate token"
 REFRESH_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/refresh" \
   -H "Content-Type: application/json" \

@@ -463,3 +463,66 @@ export async function apiDownloadBlob(path: string, filename: string): Promise<v
   link.remove();
   URL.revokeObjectURL(url);
 }
+
+export interface RecruiterContact {
+  id: string;
+  company: string;
+  job_posting_id: string | null;
+  full_name: string;
+  designation: string;
+  department: string;
+  public_email: string | null;
+  profile_url: string;
+  source_directory: string;
+  is_verified: boolean;
+  verified_at: string;
+  created_at: string;
+}
+
+export interface GmailStatus {
+  connected: boolean;
+  email: string | null;
+  scopes: string[];
+  connected_at: string | null;
+}
+
+export interface GmailConnectUrlResponse {
+  authorization_url: string;
+  redirect_uri: string;
+  scopes: string[];
+  configured: boolean;
+}
+
+export interface OutreachEmailDraft {
+  id: string;
+  user_id: string;
+  recruiter_id: string | null;
+  job_posting_id: string | null;
+  tailored_resume_id: string | null;
+  recipient_email: string;
+  recipient_name: string | null;
+  subject: string;
+  body_text: string;
+  attachment_format: "pdf" | "docx";
+  status: "draft" | "approved_sent" | "failed" | string;
+  gmail_message_id: string | null;
+  approved_at: string | null;
+  sent_at: string | null;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LinkedInOutreachDraft {
+  id: string;
+  user_id: string;
+  recruiter_id: string | null;
+  job_posting_id: string | null;
+  connection_note: string;
+  follow_up_message: string;
+  connection_note_length: number;
+  follow_up_length: number;
+  copied_count: number;
+  created_at: string;
+  updated_at: string;
+}
