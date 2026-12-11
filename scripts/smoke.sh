@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BACKEND_URL="${AIDLC_URL_BACKEND:-http://127.0.0.1:8000}"
+FRONTEND_URL="${AIDLC_URL_FRONTEND:-http://127.0.0.1:3000}"
+
+echo "Checking backend health at ${BACKEND_URL}/health"
+curl -fsS "${BACKEND_URL}/health" | grep -q '"status":"ok"'
+
+echo "Checking frontend health at ${FRONTEND_URL}/api/health"
+curl -fsS "${FRONTEND_URL}/api/health" | grep -q '"status":"ok"'
+
+echo "Checking frontend pages render"
+curl -fsS "${FRONTEND_URL}/login" | grep -q "CareerPilot AI"
+curl -fsS "${FRONTEND_URL}/register" | grep -q "Create your account"
+
+UNIQUE_EMAIL="smoke.$(date +%s)@example.com"
+PASSWORD="SmokePassword123!"
+
+echo "1. Registering candidate ${UNIQUE_EMAIL}"
+REG_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/register" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"${UNIQUE_EMAIL}\",\"password\":\"${PASSWORD}\",\"confirm_password\":\"${PASSWORD}\",\"full_name\":\"Smoke Tester\"}")
+
+ACCESS_TOKEN=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])' <<< "${REG_RESP}")
+REFRESH_TOKEN=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["refresh_token"])' <<< "${REG_RESP}")
+
+if [ -z "${ACCESS_TOKEN}" ] || [ -z "${REFRESH_TOKEN}" ]; then
+  echo "Failed to obtain JWT tokens on registration"
+  exit 1
+fi
+
+echo "2. Verifying candidate cannot access admin endpoints (expect 403)"
+ADMIN_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  "${BACKEND_URL}/api/v1/admin/providers/ai")
+if [ "${ADMIN_STATUS}" != "403" ]; then
+  echo "Expected 403 for candidate accessing admin endpoint, got ${ADMIN_STATUS}"
+  exit 1
+fi
+
+echo "3. Updating structured candidate profile"
+PROFILE_RESP=$(curl -fsS -X PUT "${BACKEND_URL}/api/v1/profile" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "full_name": "Smoke Tester",
+    "location": "New York, NY",
+    "target_roles": ["Backend Engineer"],
+    "technical_skills": ["Python", "FastAPI", "PostgreSQL"],
+    "soft_skills": ["Communication"],
+    "expected_salary_min": 120000,
+    "expected_salary_max": 160000,
+    "notice_period_days": 14,
+    "workplace_preference": "hybrid"
+  }')
+echo "${PROFILE_RESP}" | grep -q '"workplace_preference":"hybrid"'
+
+echo "4. Verifying Platform Administrator access"
+ADMIN_EMAIL="${SEED_ADMIN_EMAIL:-admin@careerpilot.ai}"
+ADMIN_PASSWORD="${SEED_ADMIN_PASSWORD:-AdminPass123!}"
+ADMIN_LOGIN=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/login" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"${ADMIN_EMAIL}\",\"password\":\"${ADMIN_PASSWORD}\"}")
+ADMIN_TOKEN=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])' <<< "${ADMIN_LOGIN}")
+
+curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin/providers/ai" | grep -q "openai"
+curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin/providers/jobs" | grep -q "adzuna"
+curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin/configs" | grep -q "auth.token_policy"
+curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin/audit-logs" | grep -q "user.register"
+
+echo "5. Refreshing candidate token"
+REFRESH_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/refresh" \
+  -H "Content-Type: application/json" \
+  -d "{\"refresh_token\":\"${REFRESH_TOKEN}\"}")
+NEW_ACCESS=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])' <<< "${REFRESH_RESP}")
+if [ -z "${NEW_ACCESS}" ]; then
+  echo "Token refresh failed"
+  exit 1
+fi
+
+echo "All CareerPilot AI smoke checks passed!"

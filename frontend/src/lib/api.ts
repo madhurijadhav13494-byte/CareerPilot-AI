@@ -1,0 +1,156 @@
+export interface UserInfo {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: "candidate" | "platform_admin" | "organization_coach";
+  account_status: string;
+  is_email_verified: boolean;
+  created_at: string;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  user: UserInfo;
+}
+
+export interface EmploymentItem {
+  company: string;
+  title: string;
+  location?: string | null;
+  start_date: string;
+  end_date?: string | null;
+  is_current: boolean;
+  description?: string | null;
+}
+
+export interface EducationItem {
+  institution: string;
+  degree: string;
+  field_of_study?: string | null;
+  start_year?: number | null;
+  end_year?: number | null;
+  grade?: string | null;
+}
+
+export interface CertificationItem {
+  name: string;
+  issuer?: string | null;
+  issued_date?: string | null;
+  credential_url?: string | null;
+}
+
+export interface ProjectItem {
+  name: string;
+  description?: string | null;
+  url?: string | null;
+  technologies: string[];
+}
+
+export interface CandidateProfile {
+  id: string;
+  user_id: string;
+  full_name: string | null;
+  phone: string | null;
+  location: string | null;
+  linkedin_url: string | null;
+  portfolio_url: string | null;
+  avatar_url: string | null;
+  experience_level: string | null;
+  current_job_title: string | null;
+  summary: string | null;
+  target_roles: string[];
+  employment_history: EmploymentItem[];
+  education: EducationItem[];
+  technical_skills: string[];
+  soft_skills: string[];
+  certifications: CertificationItem[];
+  projects: ProjectItem[];
+  expected_salary_min: number | null;
+  expected_salary_max: number | null;
+  salary_currency: string;
+  notice_period_days: number | null;
+  workplace_preference: "remote" | "hybrid" | "onsite";
+  created_at: string;
+  updated_at: string;
+}
+
+const ACCESS_TOKEN_KEY = "cp_access_token";
+const REFRESH_TOKEN_KEY = "cp_refresh_token";
+const USER_KEY = "cp_user";
+
+export function saveAuthSession(data: TokenResponse) {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(ACCESS_TOKEN_KEY, data.access_token);
+  localStorage.setItem(REFRESH_TOKEN_KEY, data.refresh_token);
+  localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+}
+
+export function clearAuthSession() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(ACCESS_TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+}
+
+export function getAccessToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(ACCESS_TOKEN_KEY);
+}
+
+export function getRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(REFRESH_TOKEN_KEY);
+}
+
+export function getStoredUser(): UserInfo | null {
+  if (typeof window === "undefined") return null;
+  const raw = localStorage.getItem(USER_KEY);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as UserInfo;
+  } catch {
+    return null;
+  }
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const token = getAccessToken();
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && options.body) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const res = await fetch(path, { ...options, headers });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      const body = await res.json();
+      if (typeof body.detail === "string") {
+        detail = body.detail;
+      } else if (Array.isArray(body.detail)) {
+        detail = body.detail.map((d: { msg?: string }) => d.msg || "Validation error").join(", ");
+      }
+    } catch {
+      // ignore json parse errors
+    }
+    throw new ApiError(detail, res.status);
+  }
+  return (await res.json()) as T;
+}
