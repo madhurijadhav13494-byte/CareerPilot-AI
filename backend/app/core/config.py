@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     SEED_ADMIN_EMAIL: str = "admin@careerpilot.ai"
     SEED_ADMIN_PASSWORD: str = "AdminPass123!"
 
+    ADZUNA_APP_ID: str = ""
+    ADZUNA_APP_KEY: str = ""
+    GREENHOUSE_BOARDS: str = ""
+    LEVER_COMPANIES: str = ""
+    AUTHORIZED_FEED_URLS: str = ""
+
 
 @lru_cache
 def get_settings() -> Settings:

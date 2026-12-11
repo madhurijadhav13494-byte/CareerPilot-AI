@@ -3,7 +3,15 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
-import { ApiError, apiFetch, clearAuthSession, getAccessToken, UserInfo } from "@/lib/api";
+import {
+  ApiError,
+  apiFetch,
+  clearAuthSession,
+  getAccessToken,
+  JobIngestionRun,
+  JobIngestSummary,
+  UserInfo,
+} from "@/lib/api";
 
 interface AIProvider {
   id: string;
@@ -46,6 +54,9 @@ export default function AdminPage() {
   const [jobProviders, setJobProviders] = useState<JobProvider[]>([]);
   const [configs, setConfigs] = useState<SystemConfig[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [ingestionRuns, setIngestionRuns] = useState<JobIngestionRun[]>([]);
+  const [ingesting, setIngesting] = useState(false);
+  const [ingestMessage, setIngestMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!getAccessToken()) {
@@ -57,16 +68,18 @@ export default function AdminPage() {
       .then(async (me) => {
         setUser(me);
         try {
-          const [ai, jobs, cfgs, logs] = await Promise.all([
+          const [ai, jobs, cfgs, logs, runs] = await Promise.all([
             apiFetch<AIProvider[]>("/api/v1/admin/providers/ai"),
             apiFetch<JobProvider[]>("/api/v1/admin/providers/jobs"),
             apiFetch<SystemConfig[]>("/api/v1/admin/configs"),
             apiFetch<AuditLogEntry[]>("/api/v1/admin/audit-logs?limit=25"),
+            apiFetch<JobIngestionRun[]>("/api/v1/admin/jobs/ingestion-runs?limit=15"),
           ]);
           setAiProviders(ai);
           setJobProviders(jobs);
           setConfigs(cfgs);
           setAuditLogs(logs);
+          setIngestionRuns(runs);
         } catch (err) {
           if (err instanceof ApiError && err.status === 403) {
             setForbidden(true);
@@ -81,6 +94,26 @@ export default function AdminPage() {
       })
       .finally(() => setLoading(false));
   }, [router]);
+
+  async function handleRunIngestion() {
+    setIngesting(true);
+    setIngestMessage(null);
+    try {
+      const summary = await apiFetch<JobIngestSummary>("/api/v1/admin/jobs/ingest", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      setIngestMessage(
+        `Ingestion complete: ${summary.total_created} created, ${summary.total_deduplicated} deduplicated, ${summary.total_expired} expired.`
+      );
+      const runs = await apiFetch<JobIngestionRun[]>("/api/v1/admin/jobs/ingestion-runs?limit=15");
+      setIngestionRuns(runs);
+    } catch (err) {
+      setIngestMessage(err instanceof Error ? err.message : "Ingestion failed");
+    } finally {
+      setIngesting(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -133,10 +166,56 @@ export default function AdminPage() {
                   </tbody>
                 </table>
               </div>
+              {ingestionRuns.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-sm font-semibold text-slate-700">Recent Ingestion Runs</h3>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 uppercase text-slate-500">
+                        <tr>
+                          <th className="py-1.5">Provider</th>
+                          <th className="py-1.5">Status</th>
+                          <th className="py-1.5">Fetched</th>
+                          <th className="py-1.5">Created</th>
+                          <th className="py-1.5">Deduplicated</th>
+                          <th className="py-1.5">Expired</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {ingestionRuns.map((run) => (
+                          <tr key={run.id}>
+                            <td className="py-1.5 font-medium">{run.provider_name}</td>
+                            <td className="py-1.5">{run.status}</td>
+                            <td className="py-1.5">{run.fetched_count}</td>
+                            <td className="py-1.5">{run.created_count}</td>
+                            <td className="py-1.5">{run.deduplicated_count}</td>
+                            <td className="py-1.5">{run.expired_count}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-semibold text-slate-900">Job Data Providers</h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold text-slate-900">Job Data Providers</h2>
+                <button
+                  type="button"
+                  onClick={handleRunIngestion}
+                  disabled={ingesting}
+                  className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {ingesting ? "Running Ingestion..." : "Run Job Ingestion"}
+                </button>
+              </div>
+              {ingestMessage && (
+                <p className="mt-2 rounded bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-800">
+                  {ingestMessage}
+                </p>
+              )}
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-slate-200 text-xs uppercase text-slate-500">
@@ -159,6 +238,37 @@ export default function AdminPage() {
                   </tbody>
                 </table>
               </div>
+              {ingestionRuns.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-sm font-semibold text-slate-700">Recent Ingestion Runs</h3>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 uppercase text-slate-500">
+                        <tr>
+                          <th className="py-1.5">Provider</th>
+                          <th className="py-1.5">Status</th>
+                          <th className="py-1.5">Fetched</th>
+                          <th className="py-1.5">Created</th>
+                          <th className="py-1.5">Deduplicated</th>
+                          <th className="py-1.5">Expired</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {ingestionRuns.map((run) => (
+                          <tr key={run.id}>
+                            <td className="py-1.5 font-medium">{run.provider_name}</td>
+                            <td className="py-1.5">{run.status}</td>
+                            <td className="py-1.5">{run.fetched_count}</td>
+                            <td className="py-1.5">{run.created_count}</td>
+                            <td className="py-1.5">{run.deduplicated_count}</td>
+                            <td className="py-1.5">{run.expired_count}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -197,6 +307,37 @@ export default function AdminPage() {
                   </tbody>
                 </table>
               </div>
+              {ingestionRuns.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-sm font-semibold text-slate-700">Recent Ingestion Runs</h3>
+                  <div className="mt-2 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 uppercase text-slate-500">
+                        <tr>
+                          <th className="py-1.5">Provider</th>
+                          <th className="py-1.5">Status</th>
+                          <th className="py-1.5">Fetched</th>
+                          <th className="py-1.5">Created</th>
+                          <th className="py-1.5">Deduplicated</th>
+                          <th className="py-1.5">Expired</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {ingestionRuns.map((run) => (
+                          <tr key={run.id}>
+                            <td className="py-1.5 font-medium">{run.provider_name}</td>
+                            <td className="py-1.5">{run.status}</td>
+                            <td className="py-1.5">{run.fetched_count}</td>
+                            <td className="py-1.5">{run.created_count}</td>
+                            <td className="py-1.5">{run.deduplicated_count}</td>
+                            <td className="py-1.5">{run.expired_count}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </section>
           </div>
         )}

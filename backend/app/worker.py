@@ -3,6 +3,8 @@ import logging
 from celery import Celery
 
 from app.core.config import get_settings
+from app.core.database import SessionLocal
+from app.services.job_ingestion import expire_stale_jobs, run_ingestion_pipeline
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -19,6 +21,16 @@ celery_app.conf.update(
     result_serializer="json",
     timezone="UTC",
     enable_utc=True,
+    beat_schedule={
+        "ingest-jobs-hourly": {
+            "task": "careerpilot.ingest_jobs_from_providers",
+            "schedule": 3600.0,
+        },
+        "expire-stale-jobs-hourly": {
+            "task": "careerpilot.expire_stale_jobs",
+            "schedule": 3600.0,
+        },
+    },
 )
 
 
@@ -34,3 +46,32 @@ def send_password_reset_email(email: str, token: str) -> dict[str, str]:
     """Dispatch a password reset email notification."""
     logger.info("Password reset email queued for %s (token=%s...)", email, token[:8])
     return {"status": "queued", "email": email}
+
+
+@celery_app.task(name="careerpilot.ingest_jobs_from_providers")
+def ingest_jobs_from_providers(providers: list[str] | None = None) -> dict[str, int]:
+    """Scheduled worker task to ingest, normalize, deduplicate, and expire job postings."""
+    db = SessionLocal()
+    try:
+        runs = run_ingestion_pipeline(db, providers=providers)
+        return {
+            "runs": len(runs),
+            "fetched": sum(r.fetched_count for r in runs),
+            "created": sum(r.created_count for r in runs),
+            "deduplicated": sum(r.deduplicated_count for r in runs),
+            "expired": sum(r.expired_count for r in runs),
+        }
+    finally:
+        db.close()
+
+
+@celery_app.task(name="careerpilot.expire_stale_jobs")
+def expire_stale_jobs_task(max_age_days: int = 30) -> dict[str, int]:
+    """Scheduled worker task to mark expired or stale job listings as inactive."""
+    db = SessionLocal()
+    try:
+        expired_count = expire_stale_jobs(db, max_age_days=max_age_days)
+        db.commit()
+        return {"expired": expired_count}
+    finally:
+        db.close()

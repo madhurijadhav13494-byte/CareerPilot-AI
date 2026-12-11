@@ -3,8 +3,10 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.security import hash_password
 from app.models.admin import AIProviderConfig, JobProviderConfig, SystemConfig
+from app.models.job import JobPosting
 from app.models.profile import CandidateProfile
 from app.models.user import AccountStatus, User, UserRole
+from app.services.job_ingestion import run_ingestion_pipeline
 
 
 def seed_initial_data(db: Session) -> None:
@@ -51,6 +53,7 @@ def seed_initial_data(db: Session) -> None:
         ("adzuna", "https://api.adzuna.com/v1/api", True, 60),
         ("greenhouse", "https://boards-api.greenhouse.io/v1", True, 120),
         ("lever", "https://api.lever.co/v0", True, 120),
+        ("authorized_feed", "https://feeds.careerpilot.ai/v1/jobs", True, 60),
     ]
     for provider_name, base_url, is_enabled, interval in default_job_providers:
         exists = (
@@ -86,3 +89,6 @@ def seed_initial_data(db: Session) -> None:
             db.add(SystemConfig(key=key, value=value, description=description))
 
     db.commit()
+
+    if db.query(JobPosting).count() == 0:
+        run_ingestion_pipeline(db)

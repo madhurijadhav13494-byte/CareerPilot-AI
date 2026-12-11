@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_admin
 from app.core.database import get_db
 from app.models.admin import AIProviderConfig, AuditLog, JobProviderConfig, SystemConfig
+from app.models.job import JobIngestionRun
 from app.models.user import User
 from app.schemas.admin import (
     AdminUserResponse,
@@ -20,7 +21,13 @@ from app.schemas.admin import (
     SystemConfigResponse,
     SystemConfigUpdate,
 )
+from app.schemas.job import (
+    JobIngestionRunResponse,
+    JobIngestRequest,
+    JobIngestSummaryResponse,
+)
 from app.services.audit import record_audit_log
+from app.services.job_ingestion import run_ingestion_pipeline
 
 router = APIRouter(
     prefix="/admin",
@@ -249,3 +256,52 @@ def list_audit_logs(
 ):
     logs = db.query(AuditLog).order_by(AuditLog.created_at.desc()).offset(offset).limit(limit).all()
     return [AuditLogResponse.model_validate(entry) for entry in logs]
+
+
+@router.post("/jobs/ingest", response_model=JobIngestSummaryResponse)
+def trigger_job_ingestion(
+    payload: JobIngestRequest | None = None,
+    admin_user: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+):
+    req = payload or JobIngestRequest()
+    runs = run_ingestion_pipeline(
+        db,
+        providers=req.providers,
+        authorized_feed_items=req.authorized_feed_items,
+    )
+    record_audit_log(
+        db,
+        user_id=admin_user.id,
+        action="admin.jobs.ingest",
+        resource_type="job_ingestion",
+        details={
+            "providers": req.providers or "all_enabled",
+            "runs": len(runs),
+            "created": sum(r.created_count for r in runs),
+            "deduplicated": sum(r.deduplicated_count for r in runs),
+            "expired": sum(r.expired_count for r in runs),
+        },
+    )
+    db.commit()
+    return JobIngestSummaryResponse(
+        runs=[JobIngestionRunResponse.model_validate(r) for r in runs],
+        total_fetched=sum(r.fetched_count for r in runs),
+        total_created=sum(r.created_count for r in runs),
+        total_deduplicated=sum(r.deduplicated_count for r in runs),
+        total_expired=sum(r.expired_count for r in runs),
+    )
+
+
+@router.get("/jobs/ingestion-runs", response_model=list[JobIngestionRunResponse])
+def list_job_ingestion_runs(
+    limit: int = Query(default=25, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    runs = (
+        db.query(JobIngestionRun)
+        .order_by(JobIngestionRun.started_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return [JobIngestionRunResponse.model_validate(r) for r in runs]

@@ -77,6 +77,58 @@ export interface CandidateProfile {
   updated_at: string;
 }
 
+export interface JobPosting {
+  id: string;
+  external_id: string;
+  source_provider: string;
+  dedup_key: string;
+  job_title: string;
+  company: string;
+  location: string;
+  workplace_type: "remote" | "hybrid" | "onsite" | string;
+  experience_level: "entry" | "mid" | "senior" | "lead" | string;
+  salary_min: number | null;
+  salary_max: number | null;
+  salary_currency: string;
+  description: string;
+  requirements: string[];
+  posting_date: string;
+  expires_at: string | null;
+  original_application_url: string;
+  is_active: boolean;
+  last_seen_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface JobSearchResponse {
+  items: JobPosting[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface JobIngestionRun {
+  id: string;
+  provider_name: string;
+  status: string;
+  fetched_count: number;
+  created_count: number;
+  deduplicated_count: number;
+  expired_count: number;
+  error_message: string | null;
+  started_at: string;
+  completed_at: string | null;
+}
+
+export interface JobIngestSummary {
+  runs: JobIngestionRun[];
+  total_fetched: number;
+  total_created: number;
+  total_deduplicated: number;
+  total_expired: number;
+}
+
 const ACCESS_TOKEN_KEY = "cp_access_token";
 const REFRESH_TOKEN_KEY = "cp_refresh_token";
 const USER_KEY = "cp_user";

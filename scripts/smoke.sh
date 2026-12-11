@@ -13,6 +13,7 @@ curl -fsS "${FRONTEND_URL}/api/health" | grep -q '"status":"ok"'
 echo "Checking frontend pages render"
 curl -fsS "${FRONTEND_URL}/login" | grep -q "CareerPilot AI"
 curl -fsS "${FRONTEND_URL}/register" | grep -q "Create your account"
+curl -fsS "${FRONTEND_URL}/jobs" | grep -q "Verified Job Discovery"
 
 UNIQUE_EMAIL="smoke.$(date +%s)@example.com"
 PASSWORD="SmokePassword123!"
@@ -68,6 +69,20 @@ curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin
 curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin/providers/jobs" | grep -q "adzuna"
 curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin/configs" | grep -q "auth.token_policy"
 curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin/audit-logs" | grep -q "user.register"
+
+echo "4b. Verifying job discovery, deduplication, expiration, and admin ingestion"
+JOBS_RESP=$(curl -fsS "${BACKEND_URL}/api/v1/jobs")
+echo "${JOBS_RESP}" | grep -q "Senior Backend Engineer"
+if echo "${JOBS_RESP}" | grep -q "Legacy Systems Analyst"; then
+  echo "Expired job should not appear in active job search"
+  exit 1
+fi
+curl -fsS "${BACKEND_URL}/api/v1/jobs?workplace_type=remote&salary_min=150000" | grep -q "Staff AI Platform Engineer"
+curl -fsS -X POST "${BACKEND_URL}/api/v1/admin/jobs/ingest" \
+  -H "Authorization: Bearer ${ADMIN_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{}' | grep -q '"runs"'
+curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin/jobs/ingestion-runs" | grep -q "completed"
 
 echo "5. Refreshing candidate token"
 REFRESH_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/refresh" \

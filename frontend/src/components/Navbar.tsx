@@ -30,24 +30,29 @@ export function Navbar({ user }: NavbarProps) {
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
         <div className="flex items-center gap-6">
-          <Link href="/dashboard" className="text-lg font-bold text-indigo-600">
+          <Link href={user ? "/dashboard" : "/"} className="text-lg font-bold text-indigo-600">
             CareerPilot AI
           </Link>
-          {user && (
-            <nav className="flex items-center gap-4 text-sm font-medium text-slate-600">
-              <Link href="/dashboard" className="hover:text-indigo-600">
-                Dashboard
-              </Link>
-              <Link href="/profile" className="hover:text-indigo-600">
-                Candidate Profile
-              </Link>
-              {user.role === "platform_admin" && (
-                <Link href="/admin" className="hover:text-indigo-600">
-                  Admin Console
+          <nav className="flex items-center gap-4 text-sm font-medium text-slate-600">
+            <Link href="/jobs" className="hover:text-indigo-600">
+              Jobs
+            </Link>
+            {user && (
+              <>
+                <Link href="/dashboard" className="hover:text-indigo-600">
+                  Dashboard
                 </Link>
-              )}
-            </nav>
-          )}
+                <Link href="/profile" className="hover:text-indigo-600">
+                  Candidate Profile
+                </Link>
+                {user.role === "platform_admin" && (
+                  <Link href="/admin" className="hover:text-indigo-600">
+                    Admin Console
+                  </Link>
+                )}
+              </>
+            )}
+          </nav>
         </div>
 
         <div className="flex items-center gap-3">

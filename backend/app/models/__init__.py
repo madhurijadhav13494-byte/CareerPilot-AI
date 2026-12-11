@@ -1,4 +1,5 @@
 from app.models.admin import AIProviderConfig, AuditLog, JobProviderConfig, SystemConfig
+from app.models.job import ExperienceLevel, JobIngestionRun, JobPosting, JobSourceProvider
 from app.models.profile import CandidateProfile, WorkplacePreference
 from app.models.user import AccountStatus, ConnectedAccount, User, UserRole, UserSession
 
@@ -8,7 +9,11 @@ __all__ = [
     "AuditLog",
     "CandidateProfile",
     "ConnectedAccount",
+    "ExperienceLevel",
+    "JobIngestionRun",
+    "JobPosting",
     "JobProviderConfig",
+    "JobSourceProvider",
     "SystemConfig",
     "User",
     "UserRole",
