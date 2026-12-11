@@ -1,4 +1,4 @@
-// File: /Users/aurelia/AIDLC/aiprojects/projects/careerpilot-ai/frontend/src/app/api/health/route.ts
+// File: /AIDLC/aiprojects/projects/careerpilot-ai/frontend/src/app/api/health/route.ts
 import * as entry from '../../../../../src/app/api/health/route.js'
 import type { NextRequest } from 'next/server.js'
 
