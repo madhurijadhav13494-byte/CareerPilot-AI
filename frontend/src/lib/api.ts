@@ -526,3 +526,80 @@ export interface LinkedInOutreachDraft {
   created_at: string;
   updated_at: string;
 }
+
+export const APPLICATION_STATUSES = [
+  "Saved",
+  "Matched",
+  "Resume Generated",
+  "Ready to Apply",
+  "Applied",
+  "Recruiter Contacted",
+  "Follow-up Required",
+  "Response Received",
+  "Interview Scheduled",
+  "Interview Completed",
+  "Rejected",
+  "Offer Received",
+  "Withdrawn",
+] as const;
+
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export interface ApplicationFormAnswerItem {
+  key: string;
+  question: string;
+  answer: string;
+  source: string;
+  needs_review: boolean;
+}
+
+export interface ApplicationActivity {
+  id: string;
+  application_id: string;
+  user_id: string;
+  activity_type: string;
+  from_status: string | null;
+  to_status: string | null;
+  summary: string;
+  details: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface JobSummaryForApplication {
+  id: string;
+  job_title: string;
+  company: string;
+  location: string;
+  workplace_type: string;
+  experience_level: string;
+  source_provider: string;
+  original_application_url: string;
+}
+
+export interface JobApplication {
+  id: string;
+  user_id: string;
+  job_posting_id: string;
+  tailored_resume_id: string | null;
+  status: ApplicationStatus | string;
+  cover_letter_text: string | null;
+  form_answers: ApplicationFormAnswerItem[];
+  review_status: "not_prepared" | "pending_review" | "approved" | string;
+  reviewed_at: string | null;
+  applied_at: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+  job: JobSummaryForApplication | null;
+  activity_count: number;
+}
+
+export interface JobApplicationDetail extends JobApplication {
+  activities: ApplicationActivity[];
+}
+
+export interface JobApplicationListResponse {
+  items: JobApplication[];
+  total: number;
+  statuses: string[];
+}

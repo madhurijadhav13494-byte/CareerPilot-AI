@@ -1,4 +1,11 @@
 from app.models.admin import AIProviderConfig, AuditLog, JobProviderConfig, SystemConfig
+from app.models.application import (
+    APPLICATION_STATUS_ORDER,
+    ApplicationActivity,
+    ApplicationReviewStatus,
+    ApplicationStatus,
+    JobApplication,
+)
 from app.models.job import ExperienceLevel, JobIngestionRun, JobPosting, JobSourceProvider
 from app.models.outreach import (
     LinkedInOutreachDraft,
@@ -12,11 +19,16 @@ from app.models.user import AccountStatus, ConnectedAccount, User, UserRole, Use
 
 __all__ = [
     "AIProviderConfig",
+    "APPLICATION_STATUS_ORDER",
     "AccountStatus",
+    "ApplicationActivity",
+    "ApplicationReviewStatus",
+    "ApplicationStatus",
     "AuditLog",
     "CandidateProfile",
     "ConnectedAccount",
     "ExperienceLevel",
+    "JobApplication",
     "JobIngestionRun",
     "JobPosting",
     "JobProviderConfig",

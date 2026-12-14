@@ -138,6 +138,34 @@ python3 -c 'import json,sys; d=json.load(sys.stdin); assert 0 < len(d["connectio
 
 curl -fsS "${FRONTEND_URL}/outreach" | grep -q "CareerPilot AI"
 
+echo "4f. Verifying Application Assistant (cover letter + form answers) and CRM lifecycle"
+APP_CREATE_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/applications" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"job_posting_id\":\"${TOP_JOB_ID}\",\"tailored_resume_id\":\"${TAILORED_ID}\",\"status\":\"Saved\"}")
+APP_ID=$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="Saved"; print(d["id"])' <<< "${APP_CREATE_RESP}")
+
+curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/applications" | \
+  python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["total"]>=1; assert len(d["statuses"])==13; assert "Ready to Apply" in d["statuses"]'
+
+APP_PREP_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/applications/${APP_ID}/prepare" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}")
+python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["review_status"]=="pending_review"; assert len(d["cover_letter_text"])>50; assert len(d["form_answers"])>=5' <<< "${APP_PREP_RESP}"
+
+APP_APPROVE_PAYLOAD=$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps({"cover_letter_text": d["cover_letter_text"], "form_answers": d["form_answers"], "approve_review": True}))' <<< "${APP_PREP_RESP}")
+curl -fsS -X PUT "${BACKEND_URL}/api/v1/applications/${APP_ID}/assistant" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "${APP_APPROVE_PAYLOAD}" | grep -q '"review_status":"approved"'
+
+curl -fsS -X PATCH "${BACKEND_URL}/api/v1/applications/${APP_ID}/status" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"status":"Applied","note":"Smoke test transition"}' | grep -q '"status":"Applied"'
+
+curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/applications/${APP_ID}/activities" | grep -q "status_changed"
+curl -fsS "${FRONTEND_URL}/applications" | grep -q "CareerPilot AI"
+
 echo "5. Refreshing candidate token"
 REFRESH_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/refresh" \
   -H "Content-Type: application/json" \

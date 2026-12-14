@@ -11,6 +11,14 @@ from sqlalchemy.pool import StaticPool
 import app.main as app_main
 from app.core.database import Base, get_db
 from app.services.seed import seed_initial_data
+from app.worker import celery_app
+
+celery_app.conf.update(
+    task_always_eager=True,
+    task_store_eager_result=False,
+    broker_url="memory://",
+    result_backend="cache+memory://",
+)
 
 
 @pytest.fixture()
