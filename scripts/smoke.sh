@@ -166,6 +166,31 @@ curl -fsS -X PATCH "${BACKEND_URL}/api/v1/applications/${APP_ID}/status" \
 curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/applications/${APP_ID}/activities" | grep -q "status_changed"
 curl -fsS "${FRONTEND_URL}/applications" | grep -q "CareerPilot AI"
 
+echo "4g. Verifying Event-Driven Automation, Notifications, and Threshold Preferences"
+curl -fsS -X PUT "${BACKEND_URL}/api/v1/notifications/preferences" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d '{"job_match_min_score":50,"deadline_reminder_hours":48,"interview_reminder_hours":24,"follow_up_business_days":5,"in_app_enabled":true,"email_enabled":true}' | grep -q '"job_match_min_score":50'
+
+DEADLINE_ISO=$(python3 -c 'from datetime import datetime, timedelta, timezone; print((datetime.now(timezone.utc)+timedelta(hours=24)).isoformat())')
+INTERVIEW_ISO=$(python3 -c 'from datetime import datetime, timedelta, timezone; print((datetime.now(timezone.utc)+timedelta(hours=12)).isoformat())')
+
+curl -fsS -X PATCH "${BACKEND_URL}/api/v1/applications/${APP_ID}/status" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"status\":\"Interview Scheduled\",\"note\":\"Smoke test interview\",\"deadline_at\":\"${DEADLINE_ISO}\",\"interview_at\":\"${INTERVIEW_ISO}\"}" | grep -q '"status":"Interview Scheduled"'
+
+EVAL_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/notifications/evaluate" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}")
+python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["job_match_notifications"]>=1; assert d["deadline_notifications"]==1; assert d["interview_notifications"]==1' <<< "${EVAL_RESP}"
+
+NOTIF_RESP=$(curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/notifications")
+python3 -c 'import json,sys; d=json.load(sys.stdin); types={i["event_type"] for i in d["items"]}; assert {"job_match","application_deadline","interview_reminder"}.issubset(types); assert d["unread_count"]>=3' <<< "${NOTIF_RESP}"
+
+curl -fsS -X POST "${BACKEND_URL}/api/v1/notifications/read-all" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" | grep -q '"marked_read"'
+curl -fsS "${FRONTEND_URL}/notifications" | grep -q "CareerPilot AI"
+
 echo "5. Refreshing candidate token"
 REFRESH_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/refresh" \
   -H "Content-Type: application/json" \

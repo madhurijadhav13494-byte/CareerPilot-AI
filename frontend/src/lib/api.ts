@@ -505,9 +505,14 @@ export interface OutreachEmailDraft {
   body_text: string;
   attachment_format: "pdf" | "docx";
   status: "draft" | "approved_sent" | "failed" | string;
+  is_follow_up?: boolean;
+  parent_draft_id?: string | null;
   gmail_message_id: string | null;
+  gmail_thread_id?: string | null;
   approved_at: string | null;
   sent_at: string | null;
+  reply_detected_at?: string | null;
+  follow_up_generated_at?: string | null;
   error_message: string | null;
   created_at: string;
   updated_at: string;
@@ -587,6 +592,8 @@ export interface JobApplication {
   review_status: "not_prepared" | "pending_review" | "approved" | string;
   reviewed_at: string | null;
   applied_at: string | null;
+  deadline_at?: string | null;
+  interview_at?: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -602,4 +609,51 @@ export interface JobApplicationListResponse {
   items: JobApplication[];
   total: number;
   statuses: string[];
+}
+
+export interface NotificationItem {
+  id: string;
+  user_id: string;
+  event_type:
+    | "job_match"
+    | "application_deadline"
+    | "interview_reminder"
+    | "follow_up_approval_required"
+    | string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  read_at: string | null;
+  email_sent: boolean;
+  email_sent_at: string | null;
+  related_entity_type: string | null;
+  related_entity_id: string | null;
+  payload: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  total: number;
+  unread_count: number;
+}
+
+export interface AutomationPreferences {
+  user_id: string;
+  in_app_enabled: boolean;
+  email_enabled: boolean;
+  job_match_min_score: number;
+  deadline_reminder_hours: number;
+  interview_reminder_hours: number;
+  follow_up_business_days: number;
+  updated_at: string;
+}
+
+export interface AutomationEvaluateResponse {
+  job_match_notifications: number;
+  deadline_notifications: number;
+  interview_notifications: number;
+  follow_up_drafts_created: number;
+  follow_up_notifications: number;
+  total_notifications_created: number;
 }

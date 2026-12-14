@@ -166,6 +166,22 @@ class GmailOAuthService:
 
         return str(data.get("id") or "gmail-sent")
 
+    def has_thread_reply(self, *, access_token: str, thread_id: str) -> bool:
+        """Check Gmail API thread for any reply beyond the initial sent message."""
+        if not access_token or not thread_id:
+            return False
+        url = f"https://gmail.googleapis.com/gmail/v1/users/me/threads/{thread_id}"
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                resp = client.get(url, headers={"Authorization": f"Bearer {access_token}"})
+                if resp.status_code != 200:
+                    return False
+                data = resp.json()
+                messages = data.get("messages") or []
+                return len(messages) > 1
+        except httpx.HTTPError:
+            return False
+
 
 def get_gmail_oauth_service() -> GmailOAuthService:
     return GmailOAuthService()

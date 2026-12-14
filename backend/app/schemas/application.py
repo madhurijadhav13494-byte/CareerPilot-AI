@@ -43,12 +43,16 @@ class JobApplicationCreateRequest(BaseModel):
     job_posting_id: uuid.UUID
     status: ApplicationStatus = ApplicationStatus.SAVED
     tailored_resume_id: uuid.UUID | None = None
+    deadline_at: datetime | None = None
+    interview_at: datetime | None = None
     notes: str | None = Field(default=None, max_length=4000)
 
 
 class JobApplicationStatusUpdateRequest(BaseModel):
     status: ApplicationStatus
     note: str | None = Field(default=None, max_length=1000)
+    deadline_at: datetime | None = None
+    interview_at: datetime | None = None
 
 
 class ApplicationPrepareRequest(BaseModel):
@@ -80,6 +84,8 @@ class JobApplicationResponse(BaseModel):
     review_status: str
     reviewed_at: datetime | None = None
     applied_at: datetime | None = None
+    deadline_at: datetime | None = None
+    interview_at: datetime | None = None
     notes: str | None = None
     created_at: datetime
     updated_at: datetime

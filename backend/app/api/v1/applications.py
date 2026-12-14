@@ -214,6 +214,8 @@ def create_application(
         form_answers=[],
         review_status=ApplicationReviewStatus.NOT_PREPARED.value,
         applied_at=applied_at,
+        deadline_at=payload.deadline_at,
+        interview_at=payload.interview_at,
         notes=payload.notes,
     )
     db.add(app_row)
@@ -275,12 +277,21 @@ def update_application_status(
     previous_status = app_row.status
     new_status = payload.status.value
 
-    if previous_status == new_status and not payload.note:
+    if (
+        previous_status == new_status
+        and not payload.note
+        and payload.deadline_at is None
+        and payload.interview_at is None
+    ):
         return _serialize_application(db, app_row)
 
     app_row.status = new_status
     if new_status == ApplicationStatus.APPLIED.value and app_row.applied_at is None:
         app_row.applied_at = _utc_now()
+    if payload.deadline_at is not None:
+        app_row.deadline_at = payload.deadline_at
+    if payload.interview_at is not None:
+        app_row.interview_at = payload.interview_at
     app_row.updated_at = _utc_now()
 
     summary = f"Moved from '{previous_status}' to '{new_status}'"

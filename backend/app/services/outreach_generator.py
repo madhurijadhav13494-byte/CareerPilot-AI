@@ -105,3 +105,50 @@ def generate_linkedin_outreach_texts(
     )
     follow_up_message = _truncate_cleanly(raw_follow_up, LINKEDIN_FOLLOW_UP_LIMIT)
     return connection_note, follow_up_message
+
+
+def generate_follow_up_email_content(
+    *,
+    profile: CandidateProfile | None,
+    recruiter: RecruiterContact | None,
+    job: JobPosting | None,
+    original_subject: str,
+    recipient_name: str | None = None,
+    business_days_waited: int = 5,
+) -> tuple[str, str]:
+    """Generate a polite follow-up email draft for non-responsive recruiter outreach."""
+    candidate_name = (profile.full_name if profile and profile.full_name else None) or "Candidate"
+    greeting_name = (
+        _first_name(recipient_name)
+        if recipient_name
+        else (_first_name(recruiter.full_name) if recruiter else "there")
+    )
+    company = (
+        (job.company if job else None)
+        or (recruiter.company if recruiter else None)
+        or "your team"
+    )
+    role_title = job.job_title if job else "the open role"
+    subject = (
+        original_subject
+        if original_subject.lower().startswith("follow-up:")
+        else f"Follow-up: {original_subject}"
+    )
+
+    body_lines = [
+        f"Hi {greeting_name},",
+        "",
+        (
+            f"I hope your week is going well. I wanted to kindly follow up on my note from "
+            f"{business_days_waited} business days ago regarding the {role_title} opportunity "
+            f"at {company}."
+        ),
+        (
+            "I remain very interested in contributing to the team and would welcome a brief "
+            "conversation whenever your schedule permits."
+        ),
+        "",
+        "Best regards,",
+        candidate_name,
+    ]
+    return subject, "\n".join(body_lines)

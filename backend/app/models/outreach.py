@@ -86,9 +86,23 @@ class OutreachEmailDraft(Base):
     status: Mapped[str] = mapped_column(
         String(32), nullable=False, default=OutreachEmailStatus.DRAFT.value, index=True
     )
+    is_follow_up: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    parent_draft_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("outreach_email_drafts.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     gmail_message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    gmail_thread_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reply_detected_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    follow_up_generated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(

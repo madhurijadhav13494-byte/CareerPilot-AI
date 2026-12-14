@@ -7,6 +7,7 @@ from app.models.application import (
     JobApplication,
 )
 from app.models.job import ExperienceLevel, JobIngestionRun, JobPosting, JobSourceProvider
+from app.models.notification import AutomationPreference, Notification, NotificationEventType
 from app.models.outreach import (
     LinkedInOutreachDraft,
     OutreachEmailDraft,
@@ -25,6 +26,7 @@ __all__ = [
     "ApplicationReviewStatus",
     "ApplicationStatus",
     "AuditLog",
+    "AutomationPreference",
     "CandidateProfile",
     "ConnectedAccount",
     "ExperienceLevel",
@@ -34,6 +36,8 @@ __all__ = [
     "JobProviderConfig",
     "JobSourceProvider",
     "LinkedInOutreachDraft",
+    "Notification",
+    "NotificationEventType",
     "OutreachEmailDraft",
     "OutreachEmailStatus",
     "RecruiterContact",

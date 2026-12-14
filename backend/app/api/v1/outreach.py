@@ -613,3 +613,36 @@ def mark_linkedin_copied(
     db.commit()
     db.refresh(draft)
     return draft
+
+
+@router.post("/emails/{draft_id}/mark-replied", response_model=OutreachEmailDraftResponse)
+def mark_outreach_email_replied(
+    draft_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    draft = (
+        db.query(OutreachEmailDraft)
+        .filter(
+            OutreachEmailDraft.id == draft_id,
+            OutreachEmailDraft.user_id == current_user.id,
+        )
+        .first()
+    )
+    if not draft:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Outreach email draft not found",
+        )
+    if draft.reply_detected_at is None:
+        draft.reply_detected_at = datetime.now(timezone.utc)
+        record_audit_log(
+            db,
+            user_id=current_user.id,
+            action="outreach.reply_detected",
+            resource_type="outreach_email_draft",
+            resource_id=draft.id,
+        )
+        db.commit()
+        db.refresh(draft)
+    return draft

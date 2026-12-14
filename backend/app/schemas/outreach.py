@@ -84,9 +84,14 @@ class OutreachEmailDraftResponse(BaseModel):
     body_text: str
     attachment_format: str
     status: str
+    is_follow_up: bool = False
+    parent_draft_id: uuid.UUID | None = None
     gmail_message_id: str | None
+    gmail_thread_id: str | None = None
     approved_at: datetime | None
     sent_at: datetime | None
+    reply_detected_at: datetime | None = None
+    follow_up_generated_at: datetime | None = None
     error_message: str | None
     created_at: datetime
     updated_at: datetime

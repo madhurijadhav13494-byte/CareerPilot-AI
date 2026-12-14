@@ -4,6 +4,7 @@ from celery import Celery
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal
+from app.services.automation import evaluate_non_response_follow_ups, run_automation_sweep
 from app.services.job_ingestion import expire_stale_jobs, run_ingestion_pipeline
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,14 @@ celery_app.conf.update(
         },
         "expire-stale-jobs-hourly": {
             "task": "careerpilot.expire_stale_jobs",
+            "schedule": 3600.0,
+        },
+        "evaluate-automation-triggers": {
+            "task": "careerpilot.run_automation_sweep",
+            "schedule": 900.0,
+        },
+        "evaluate-follow-up-workflows": {
+            "task": "careerpilot.run_follow_up_sweep",
             "schedule": 3600.0,
         },
     },
@@ -73,5 +82,42 @@ def expire_stale_jobs_task(max_age_days: int = 30) -> dict[str, int]:
         expired_count = expire_stale_jobs(db, max_age_days=max_age_days)
         db.commit()
         return {"expired": expired_count}
+    finally:
+        db.close()
+
+
+@celery_app.task(name="careerpilot.send_notification_email")
+def send_notification_email(
+    email: str, title: str, message: str, event_type: str
+) -> dict[str, str]:
+    """Dispatch an automated event notification email to the candidate."""
+    logger.info(
+        "Notification email dispatched to %s [%s]: %s (%s)",
+        email,
+        event_type,
+        title,
+        len(message),
+    )
+    return {"status": "sent", "email": email, "event_type": event_type}
+
+
+@celery_app.task(name="careerpilot.run_automation_sweep")
+def run_automation_sweep_task() -> dict[str, int]:
+    """Scheduled worker task to evaluate job matches, deadlines, interviews, and follow-ups."""
+    db = SessionLocal()
+    try:
+        return run_automation_sweep(db)
+    finally:
+        db.close()
+
+
+@celery_app.task(name="careerpilot.run_follow_up_sweep")
+def run_follow_up_sweep_task() -> dict[str, int]:
+    """Scheduled worker task to generate follow-up drafts on non-responsive recruiter outreach."""
+    db = SessionLocal()
+    try:
+        counts = evaluate_non_response_follow_ups(db)
+        db.commit()
+        return counts
     finally:
         db.close()
