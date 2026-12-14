@@ -191,6 +191,26 @@ curl -fsS -X POST "${BACKEND_URL}/api/v1/notifications/read-all" \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" | grep -q '"marked_read"'
 curl -fsS "${FRONTEND_URL}/notifications" | grep -q "CareerPilot AI"
 
+echo "4h. Verifying AI Mock Interview Preparation and Performance Evaluation"
+curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/interviews/domains" | grep -q "System Design"
+
+INTERVIEW_START_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/interviews/sessions" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"domain\":\"Python\",\"job_posting_id\":\"${TOP_JOB_ID}\",\"input_mode\":\"text\",\"question_count\":3}")
+INTERVIEW_ID=$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="in_progress"; assert len(d["questions"])==3; print(d["id"])' <<< "${INTERVIEW_START_RESP}")
+
+INTERVIEW_SUBMIT_PAYLOAD=$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps({"responses":[{"question_id":q["id"],"answer_text":"In production we handle asyncio vs multiprocessing based on io-bound vs cpu-bound workloads, use Pydantic validation, and optimize memory with generators because latency and reliability matter.","input_mode":"text"} for q in d["questions"]]}))' <<< "${INTERVIEW_START_RESP}")
+INTERVIEW_EVAL_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/interviews/sessions/${INTERVIEW_ID}/submit" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "${INTERVIEW_SUBMIT_PAYLOAD}")
+python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="completed"; assert d["overall_score"] is not None; assert len(d["improvement_suggestions"])>=1' <<< "${INTERVIEW_EVAL_RESP}"
+
+curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/interviews/sessions" | \
+  python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["completed_count"]>=1; assert d["average_score"] is not None'
+curl -fsS "${FRONTEND_URL}/interviews" | grep -q "CareerPilot AI"
+
 echo "5. Refreshing candidate token"
 REFRESH_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/refresh" \
   -H "Content-Type: application/json" \

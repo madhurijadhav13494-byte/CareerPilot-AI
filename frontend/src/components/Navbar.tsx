@@ -51,6 +51,9 @@ export function Navbar({ user }: NavbarProps) {
                 <Link href="/applications" className="hover:text-indigo-600">
                   Applications CRM
                 </Link>
+                <Link href="/interviews" className="hover:text-indigo-600">
+                  Mock Interviews
+                </Link>
                 <Link href="/outreach" className="hover:text-indigo-600">
                   Outreach
                 </Link>

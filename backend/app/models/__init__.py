@@ -6,6 +6,13 @@ from app.models.application import (
     ApplicationStatus,
     JobApplication,
 )
+from app.models.interview import (
+    INTERVIEW_DOMAINS,
+    InterviewDomain,
+    InterviewMode,
+    InterviewSessionStatus,
+    MockInterviewSession,
+)
 from app.models.job import ExperienceLevel, JobIngestionRun, JobPosting, JobSourceProvider
 from app.models.notification import AutomationPreference, Notification, NotificationEventType
 from app.models.outreach import (
@@ -30,12 +37,17 @@ __all__ = [
     "CandidateProfile",
     "ConnectedAccount",
     "ExperienceLevel",
+    "INTERVIEW_DOMAINS",
+    "InterviewDomain",
+    "InterviewMode",
+    "InterviewSessionStatus",
     "JobApplication",
     "JobIngestionRun",
     "JobPosting",
     "JobProviderConfig",
     "JobSourceProvider",
     "LinkedInOutreachDraft",
+    "MockInterviewSession",
     "Notification",
     "NotificationEventType",
     "OutreachEmailDraft",

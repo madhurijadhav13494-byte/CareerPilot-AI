@@ -4,7 +4,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api.v1 import admin, applications, auth, jobs, notifications, outreach, profile, resumes
+from app.api.v1 import (
+    admin,
+    applications,
+    auth,
+    interviews,
+    jobs,
+    notifications,
+    outreach,
+    profile,
+    resumes,
+)
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.services.seed import seed_initial_data
@@ -52,6 +62,7 @@ def create_app() -> FastAPI:
     app.include_router(resumes.router, prefix=settings.API_V1_PREFIX)
     app.include_router(outreach.router, prefix=settings.API_V1_PREFIX)
     app.include_router(applications.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(interviews.router, prefix=settings.API_V1_PREFIX)
     app.include_router(notifications.router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
     return app

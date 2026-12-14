@@ -657,3 +657,70 @@ export interface AutomationEvaluateResponse {
   follow_up_notifications: number;
   total_notifications_created: number;
 }
+
+export type InterviewDomain =
+  | "Python"
+  | "Java"
+  | "DSA"
+  | "ML"
+  | "System Design"
+  | "Data Engineering"
+  | "Behavioral";
+
+export type InterviewMode = "text" | "voice";
+
+export interface InterviewQuestion {
+  id: string;
+  order: number;
+  prompt: string;
+  topic: string;
+  expected_concepts: string[];
+  rubric_points: string[];
+}
+
+export interface InterviewResponseRecord {
+  question_id: string;
+  answer_text: string;
+  input_mode: string;
+  transcript_confidence: number | null;
+  duration_seconds: number | null;
+  submitted_at: string;
+}
+
+export interface QuestionEvaluation {
+  question_id: string;
+  score: number;
+  strengths: string[];
+  gaps: string[];
+  suggestion: string;
+}
+
+export interface MockInterviewSession {
+  id: string;
+  user_id: string;
+  job_posting_id: string | null;
+  job_title: string | null;
+  company: string | null;
+  domain: InterviewDomain | string;
+  input_mode: InterviewMode | string;
+  status: "in_progress" | "completed" | string;
+  difficulty: string;
+  questions: InterviewQuestion[];
+  responses: InterviewResponseRecord[];
+  overall_score: number | null;
+  feedback_summary: string | null;
+  improvement_suggestions: string[] | null;
+  question_evaluations: QuestionEvaluation[] | null;
+  started_at: string;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MockInterviewHistoryResponse {
+  items: MockInterviewSession[];
+  total: number;
+  completed_count: number;
+  average_score: number | null;
+  domains: string[];
+}
