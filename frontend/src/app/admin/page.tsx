@@ -45,6 +45,26 @@ interface AuditLogEntry {
   created_at: string;
 }
 
+interface AgentExecutionItem {
+  id: string;
+  agent_name: string;
+  action_type: string;
+  model_name: string;
+  status: string;
+  total_tokens: number;
+  latency_ms: number;
+  estimated_cost_usd: number;
+  created_at: string;
+}
+
+interface AgentExecutionSummary {
+  total_executions: number;
+  total_tokens: number;
+  total_cost_usd: number;
+  avg_latency_ms: number;
+  items: AgentExecutionItem[];
+}
+
 export default function AdminPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserInfo | null>(null);
@@ -54,6 +74,7 @@ export default function AdminPage() {
   const [jobProviders, setJobProviders] = useState<JobProvider[]>([]);
   const [configs, setConfigs] = useState<SystemConfig[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [agentSummary, setAgentSummary] = useState<AgentExecutionSummary | null>(null);
   const [ingestionRuns, setIngestionRuns] = useState<JobIngestionRun[]>([]);
   const [ingesting, setIngesting] = useState(false);
   const [ingestMessage, setIngestMessage] = useState<string | null>(null);
@@ -68,18 +89,20 @@ export default function AdminPage() {
       .then(async (me) => {
         setUser(me);
         try {
-          const [ai, jobs, cfgs, logs, runs] = await Promise.all([
+          const [ai, jobs, cfgs, logs, runs, agents] = await Promise.all([
             apiFetch<AIProvider[]>("/api/v1/admin/providers/ai"),
             apiFetch<JobProvider[]>("/api/v1/admin/providers/jobs"),
             apiFetch<SystemConfig[]>("/api/v1/admin/configs"),
             apiFetch<AuditLogEntry[]>("/api/v1/admin/audit-logs?limit=25"),
             apiFetch<JobIngestionRun[]>("/api/v1/admin/jobs/ingestion-runs?limit=15"),
+            apiFetch<AgentExecutionSummary>("/api/v1/admin/agent-executions?limit=25"),
           ]);
           setAiProviders(ai);
           setJobProviders(jobs);
           setConfigs(cfgs);
           setAuditLogs(logs);
           setIngestionRuns(runs);
+          setAgentSummary(agents);
         } catch (err) {
           if (err instanceof ApiError && err.status === 403) {
             setForbidden(true);
@@ -281,6 +304,36 @@ export default function AdminPage() {
                   </li>
                 ))}
               </ul>
+            </section>
+
+            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="text-lg font-semibold text-slate-900">
+                AI Agent Executions &amp; Cost Ledger
+              </h2>
+              {agentSummary && (
+                <div className="mt-3 space-y-4">
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                    <div className="rounded-lg bg-slate-50 p-3">
+                      <div className="text-xs text-slate-500">Executions</div>
+                      <div className="text-lg font-bold">{agentSummary.total_executions}</div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-3">
+                      <div className="text-xs text-slate-500">Total Tokens</div>
+                      <div className="text-lg font-bold">{agentSummary.total_tokens}</div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-3">
+                      <div className="text-xs text-slate-500">Estimated Cost</div>
+                      <div className="text-lg font-bold">
+                        ${agentSummary.total_cost_usd.toFixed(4)}
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-slate-50 p-3">
+                      <div className="text-xs text-slate-500">Avg Latency</div>
+                      <div className="text-lg font-bold">{agentSummary.avg_latency_ms} ms</div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">

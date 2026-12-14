@@ -216,6 +216,28 @@ ANALYTICS_RESP=$(curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND
 python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["summary"]["total_applications"]>=1; assert d["summary"]["interview_count"]>=1; assert len(d["pipeline_funnel"])==6; assert len(d["source_efficacy"])>=1; assert len(d["recommendations"])>=1' <<< "${ANALYTICS_RESP}"
 curl -fsS "${FRONTEND_URL}/analytics" | grep -q "CareerPilot AI"
 
+echo "4j. Verifying Multi-Agent Orchestration, Approval Gate, and Audit/Cost Ledger"
+ORCH_WF_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/orchestration/workflows" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"workflow_type\":\"full_application_prep\",\"job_posting_id\":\"${TOP_JOB_ID}\",\"prepare_approval_gate\":true,\"external_action_type\":\"application_submission\"}")
+ORCH_WF_ID=$(python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="awaiting_approval"; assert len(d["steps"])==3; print(d["id"])' <<< "${ORCH_WF_RESP}")
+ORCH_APPROVAL_ID=$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["output_payload"]["approval_request_id"])' <<< "${ORCH_WF_RESP}")
+
+ORCH_CHALLENGE=$(curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/orchestration/approvals/${ORCH_APPROVAL_ID}/signature-challenge")
+ORCH_SIG=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["signature"])' <<< "${ORCH_CHALLENGE}")
+
+ORCH_DECIDE=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/orchestration/approvals/${ORCH_APPROVAL_ID}/decide" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Content-Type: application/json" \
+  -d "{\"approved\":true,\"signature\":\"${ORCH_SIG}\",\"note\":\"Smoke test cryptographic approval\"}")
+python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["status"]=="approved"; assert d["external_execution"]["status"]=="executed"' <<< "${ORCH_DECIDE}"
+
+curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/orchestration/workflows/${ORCH_WF_ID}" | grep -q '"status":"completed"'
+curl -fsS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${BACKEND_URL}/api/v1/admin/agent-executions" | \
+  python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["total_executions"]>=4; assert d["total_tokens"]>0; assert d["total_cost_usd"]>0'
+curl -fsS "${FRONTEND_URL}/orchestration" | grep -q "CareerPilot AI"
+
 echo "5. Refreshing candidate token"
 REFRESH_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/refresh" \
   -H "Content-Type: application/json" \

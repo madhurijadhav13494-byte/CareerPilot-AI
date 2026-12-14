@@ -63,6 +63,9 @@ export function Navbar({ user }: NavbarProps) {
                 <Link href="/notifications" className="hover:text-indigo-600">
                   Notifications
                 </Link>
+                <Link href="/orchestration" className="hover:text-indigo-600">
+                  Orchestrator
+                </Link>
                 {user.role === "platform_admin" && (
                   <Link href="/admin" className="hover:text-indigo-600">
                     Admin Console

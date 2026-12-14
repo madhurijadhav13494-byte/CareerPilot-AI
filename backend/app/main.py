@@ -12,6 +12,7 @@ from app.api.v1 import (
     interviews,
     jobs,
     notifications,
+    orchestration,
     outreach,
     profile,
     resumes,
@@ -66,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(interviews.router, prefix=settings.API_V1_PREFIX)
     app.include_router(notifications.router, prefix=settings.API_V1_PREFIX)
     app.include_router(analytics.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(orchestration.router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
     return app
 

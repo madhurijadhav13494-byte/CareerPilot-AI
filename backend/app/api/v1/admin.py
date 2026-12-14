@@ -7,6 +7,7 @@ from app.api.deps import require_admin
 from app.core.database import get_db
 from app.models.admin import AIProviderConfig, AuditLog, JobProviderConfig, SystemConfig
 from app.models.job import JobIngestionRun
+from app.models.orchestration import AIAgentExecution, ApprovalRequest, WorkflowExecution
 from app.models.user import User
 from app.schemas.admin import (
     AdminUserResponse,
@@ -25,6 +26,12 @@ from app.schemas.job import (
     JobIngestionRunResponse,
     JobIngestRequest,
     JobIngestSummaryResponse,
+)
+from app.schemas.orchestration import (
+    AgentExecutionSummaryResponse,
+    AIAgentExecutionResponse,
+    ApprovalRequestResponse,
+    WorkflowExecutionResponse,
 )
 from app.services.audit import record_audit_log
 from app.services.job_ingestion import run_ingestion_pipeline
@@ -305,3 +312,54 @@ def list_job_ingestion_runs(
         .all()
     )
     return [JobIngestionRunResponse.model_validate(r) for r in runs]
+
+
+@router.get("/agent-executions", response_model=AgentExecutionSummaryResponse)
+def list_platform_agent_executions(
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(AIAgentExecution)
+        .order_by(AIAgentExecution.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    total_tokens = sum(r.total_tokens for r in rows)
+    total_cost = round(sum(r.estimated_cost_usd for r in rows), 6)
+    avg_latency = round(sum(r.latency_ms for r in rows) / len(rows), 2) if rows else 0.0
+    return AgentExecutionSummaryResponse(
+        total_executions=len(rows),
+        total_tokens=total_tokens,
+        total_cost_usd=total_cost,
+        avg_latency_ms=avg_latency,
+        items=[AIAgentExecutionResponse.model_validate(r) for r in rows],
+    )
+
+
+@router.get("/workflows", response_model=list[WorkflowExecutionResponse])
+def list_platform_workflows(
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(WorkflowExecution)
+        .order_by(WorkflowExecution.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return [WorkflowExecutionResponse.model_validate(r) for r in rows]
+
+
+@router.get("/approvals", response_model=list[ApprovalRequestResponse])
+def list_platform_approvals(
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    rows = (
+        db.query(ApprovalRequest)
+        .order_by(ApprovalRequest.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+    return [ApprovalRequestResponse.model_validate(r) for r in rows]

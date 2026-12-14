@@ -15,6 +15,12 @@ from app.models.interview import (
 )
 from app.models.job import ExperienceLevel, JobIngestionRun, JobPosting, JobSourceProvider
 from app.models.notification import AutomationPreference, Notification, NotificationEventType
+from app.models.orchestration import (
+    AIAgentExecution,
+    ApprovalRequest,
+    ExternalActionExecution,
+    WorkflowExecution,
+)
 from app.models.outreach import (
     LinkedInOutreachDraft,
     OutreachEmailDraft,
@@ -27,16 +33,19 @@ from app.models.user import AccountStatus, ConnectedAccount, User, UserRole, Use
 
 __all__ = [
     "AIProviderConfig",
+    "AIAgentExecution",
     "APPLICATION_STATUS_ORDER",
     "AccountStatus",
     "ApplicationActivity",
     "ApplicationReviewStatus",
     "ApplicationStatus",
+    "ApprovalRequest",
     "AuditLog",
     "AutomationPreference",
     "CandidateProfile",
     "ConnectedAccount",
     "ExperienceLevel",
+    "ExternalActionExecution",
     "INTERVIEW_DOMAINS",
     "InterviewDomain",
     "InterviewMode",
@@ -58,5 +67,6 @@ __all__ = [
     "User",
     "UserRole",
     "UserSession",
+    "WorkflowExecution",
     "WorkplacePreference",
 ]
