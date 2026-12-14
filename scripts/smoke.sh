@@ -211,6 +211,11 @@ curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/inte
   python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["completed_count"]>=1; assert d["average_score"] is not None'
 curl -fsS "${FRONTEND_URL}/interviews" | grep -q "CareerPilot AI"
 
+echo "4i. Verifying Career Search Pipeline and Outreach Analytics Dashboard"
+ANALYTICS_RESP=$(curl -fsS -H "Authorization: Bearer ${ACCESS_TOKEN}" "${BACKEND_URL}/api/v1/analytics/dashboard")
+python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["summary"]["total_applications"]>=1; assert d["summary"]["interview_count"]>=1; assert len(d["pipeline_funnel"])==6; assert len(d["source_efficacy"])>=1; assert len(d["recommendations"])>=1' <<< "${ANALYTICS_RESP}"
+curl -fsS "${FRONTEND_URL}/analytics" | grep -q "CareerPilot AI"
+
 echo "5. Refreshing candidate token"
 REFRESH_RESP=$(curl -fsS -X POST "${BACKEND_URL}/api/v1/auth/refresh" \
   -H "Content-Type: application/json" \

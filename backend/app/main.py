@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app.api.v1 import (
     admin,
+    analytics,
     applications,
     auth,
     interviews,
@@ -64,6 +65,7 @@ def create_app() -> FastAPI:
     app.include_router(applications.router, prefix=settings.API_V1_PREFIX)
     app.include_router(interviews.router, prefix=settings.API_V1_PREFIX)
     app.include_router(notifications.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(analytics.router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
     return app
 

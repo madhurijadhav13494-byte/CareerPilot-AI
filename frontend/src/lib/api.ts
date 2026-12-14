@@ -724,3 +724,96 @@ export interface MockInterviewHistoryResponse {
   average_score: number | null;
   domains: string[];
 }
+
+export interface AnalyticsSummary {
+  total_applications: number;
+  applied_count: number;
+  interview_count: number;
+  offer_count: number;
+  applied_to_interview_rate: number;
+  interview_to_offer_rate: number;
+  total_outreach_sent: number;
+  email_sent_count: number;
+  email_reply_count: number;
+  recruiter_response_rate: number;
+}
+
+export interface PipelineFunnelStage {
+  stage: string;
+  count: number;
+  conversion_rate: number;
+}
+
+export interface StatusBreakdownItem {
+  status: string;
+  count: number;
+}
+
+export interface OutreachChannelMetric {
+  channel: string;
+  sent: number;
+  responses: number;
+  response_rate: number;
+}
+
+export interface OutreachMetrics {
+  email_drafts_total: number;
+  email_sent: number;
+  email_replied: number;
+  email_failed: number;
+  follow_ups_sent: number;
+  linkedin_drafts_total: number;
+  linkedin_copied: number;
+  response_rate: number;
+  channel_breakdown: OutreachChannelMetric[];
+}
+
+export interface SourceEfficacyItem {
+  source_provider: string;
+  label: string;
+  total_jobs_available: number;
+  applications_count: number;
+  applied_count: number;
+  interview_count: number;
+  offer_count: number;
+  conversion_rate: number;
+}
+
+export interface RolePerformanceItem {
+  role: string;
+  applications_count: number;
+  applied_count: number;
+  interview_count: number;
+  response_count: number;
+  conversion_rate: number;
+}
+
+export interface SkillPerformanceItem {
+  skill: string;
+  demand_count: number;
+  interview_jobs_count: number;
+  interview_rate: number;
+  in_candidate_profile: boolean;
+}
+
+export interface AnalyticsRecommendation {
+  id: string;
+  category: string;
+  title: string;
+  rationale: string;
+  priority: string;
+  action_label: string;
+  action_href: string;
+}
+
+export interface AnalyticsDashboardResponse {
+  summary: AnalyticsSummary;
+  pipeline_funnel: PipelineFunnelStage[];
+  status_breakdown: StatusBreakdownItem[];
+  outreach_metrics: OutreachMetrics;
+  source_efficacy: SourceEfficacyItem[];
+  role_performance: RolePerformanceItem[];
+  skill_performance: SkillPerformanceItem[];
+  recommendations: AnalyticsRecommendation[];
+  available_sources: string[];
+}

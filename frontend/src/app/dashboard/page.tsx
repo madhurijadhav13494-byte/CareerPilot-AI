@@ -117,6 +117,23 @@ export default function DashboardPage() {
             </Link>
           </div>
 
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+              Career Analytics
+            </h2>
+            <p className="mt-2 text-xl font-bold text-slate-900">Pipeline &amp; Outreach</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Track applied-to-interview conversion, recruiter response rates, source efficacy, and
+              AI strategy recommendations.
+            </p>
+            <Link
+              href="/analytics"
+              className="mt-4 inline-block text-sm font-medium text-indigo-600 hover:underline"
+            >
+              Open Analytics Dashboard &rarr;
+            </Link>
+          </div>
+
           {user?.role === "platform_admin" && (
             <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-6 shadow-sm">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-indigo-700">
