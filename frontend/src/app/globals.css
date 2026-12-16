@@ -2,7 +2,85 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background-color: #f8fafc;
-  color: #0f172a;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  html.dark body {
+    background-color: #020617;
+    color: #f1f5f9;
+  }
+
+  html.dark input:not([type="checkbox"]):not([type="radio"]),
+  html.dark textarea,
+  html.dark select {
+    background-color: #0f172a;
+    color: #f1f5f9;
+    border-color: #334155;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #64748b;
+  }
+}
+
+@layer components {
+  html.dark .bg-slate-50 {
+    background-color: #020617;
+  }
+
+  html.dark .bg-white {
+    background-color: #0f172a;
+  }
+
+  html.dark .bg-slate-100 {
+    background-color: #1e293b;
+  }
+
+  html.dark .border-slate-200 {
+    border-color: #1e293b;
+  }
+
+  html.dark .border-slate-300 {
+    border-color: #334155;
+  }
+
+  html.dark .text-slate-900 {
+    color: #f1f5f9;
+  }
+
+  html.dark .text-slate-800 {
+    color: #e2e8f0;
+  }
+
+  html.dark .text-slate-700 {
+    color: #cbd5e1;
+  }
+
+  html.dark .text-slate-600 {
+    color: #94a3b8;
+  }
+
+  html.dark .text-slate-500 {
+    color: #94a3b8;
+  }
+
+  html.dark .bg-indigo-50 {
+    background-color: rgba(49, 46, 129, 0.35);
+  }
+
+  html.dark .text-indigo-700 {
+    color: #a5b4fc;
+  }
+
+  html.dark .text-indigo-600 {
+    color: #818cf8;
+  }
 }

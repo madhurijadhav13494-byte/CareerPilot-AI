@@ -8,7 +8,7 @@
     "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/lib/api.test.ts",
+    "test": "node --test src/lib/api.test.ts src/lib/theme.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

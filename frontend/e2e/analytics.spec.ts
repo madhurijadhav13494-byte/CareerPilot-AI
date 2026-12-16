@@ -13,7 +13,7 @@ test("candidate can navigate via menu to Analytics dashboard, inspect Recharts c
   await expect(page).toHaveURL(/\/profile/);
 
   // Track an application in CRM so analytics has live pipeline data
-  await page.getByRole("link", { name: "Applications CRM" }).click();
+  await page.getByRole("link", { name: "Applications", exact: true }).click();
   await expect(page).toHaveURL(/\/applications/);
   await page.getByRole("button", { name: "Track Job in CRM" }).click();
   await page.getByRole("button", { name: "Tabular View" }).click();

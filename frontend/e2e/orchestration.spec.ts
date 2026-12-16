@@ -12,8 +12,9 @@ test("candidate can run orchestrated career workflow and approve external action
   await page.getByRole("button", { name: "Create Account" }).click();
   await expect(page).toHaveURL(/\/profile/);
 
-  // Navigate to Orchestrator via Navbar link
-  await page.getByRole("link", { name: "Orchestrator" }).click();
+  // Navigate to Orchestrator via Navbar More menu
+  await page.getByTestId("navbar-more-button").click();
+  await page.getByRole("menuitem", { name: "Orchestrator" }).click();
   await expect(page).toHaveURL(/\/orchestration/);
   await expect(
     page.getByRole("heading", { name: "Career Orchestrator & Approval Gate" })
@@ -21,7 +22,7 @@ test("candidate can run orchestrated career workflow and approve external action
 
   // Trigger workflow
   await page.getByRole("button", { name: "Run Career Workflow" }).click();
-  await expect(page.getByText(/awaiting_approval/)).toBeVisible();
+  await expect(page.getByText("awaiting_approval", { exact: true })).toBeVisible();
 
   // Approve and dispatch via mandatory approval gate
   await page.getByRole("button", { name: "Approve & Dispatch" }).click();
